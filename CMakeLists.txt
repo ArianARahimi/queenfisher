@@ -8,6 +8,12 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Network)
 find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
+# Qt 6.8 links AGL, which the macOS 26 SDK no longer has; nothing here uses it.
+if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
+    get_target_property(gl WrapOpenGL::WrapOpenGL INTERFACE_LINK_LIBRARIES)
+    list(FILTER gl EXCLUDE REGEX "AGL")
+    set_target_properties(WrapOpenGL::WrapOpenGL PROPERTIES INTERFACE_LINK_LIBRARIES "${gl}")
+endif()
 qt_standard_project_setup()
 
 qt_add_executable(queenfisher
