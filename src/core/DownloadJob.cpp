@@ -68,11 +68,8 @@ DownloadJob::DownloadJob(Options options, Engine *engine, QObject *parent)
     });
     connect(&process_, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
         for (auto channel : {QProcess::StandardOutput, QProcess::StandardError})
-            if (partial_[channel].size() > offset_[channel])
-                handleLine(QString::fromUtf8(partial_[channel].mid(offset_[channel])));
-        partial_[0].clear();   // the attempt is over: a retry starts from clean output
-        partial_[1].clear();
-        offset_[0] = offset_[1] = 0;
+            if (!partial_[channel].isEmpty())
+                handleLine(QString::fromUtf8(std::exchange(partial_[channel], {})));
         if (cancelled_) {
             discardPartial();
             emit finished(false, "Stopped");
@@ -127,9 +124,6 @@ void DownloadJob::start()
     tracker_.setExpected(options_.playlist ? QList<qint64>() : options_.expectedParts);
     speed_ = eta_ = -1;
     sidecar_ = skipped_ = downloaded_ = false;
-    offset_[0] = offset_[1] = 0;
-    partial_[0].clear();   // the last attempt's output is stale: don't re-read it on a retry
-    partial_[1].clear();
     const QStringList args = ytDlpArgs(options_);
     emit logLine(QString("> yt-dlp %1  [%2]").arg(args.join(' '), engine_->version()));
     process_.start(program, args);
@@ -185,16 +179,12 @@ void DownloadJob::readOutput(QProcess::ProcessChannel channel)
     process_.setReadChannel(channel);
     QByteArray &buffer = partial_[channel];
     buffer += process_.readAll();
-    qsizetype &off = offset_[channel];
-    qsizetype end;
-    while ((end = buffer.indexOf('\n', off)) >= 0) {
-        handleLine(QString::fromUtf8(buffer.mid(off, end - off)).trimmed());
-        off = end + 1;
+    qsizetype start = 0, end;
+    while ((end = buffer.indexOf('\n', start)) >= 0) {
+        handleLine(QString::fromUtf8(buffer.mid(start, end - start)).trimmed());
+        start = end + 1;
     }
-    if (off > 1 << 20) {
-        buffer.remove(0, off);
-        off = 0;
-    }
+    buffer.remove(0, start);   // once per read, not per line
 }
 
 void DownloadJob::handleLine(const QString &line)

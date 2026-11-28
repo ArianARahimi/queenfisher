@@ -58,7 +58,6 @@ private:
     Engine *engine_;
     QProcess process_;
     QByteArray partial_[2];   // unfinished line per channel
-    qsizetype offset_[2] = {0, 0};   // consumed bytes; compacted past 1 MB
     ProgressTracker tracker_;
     double speed_ = -1, eta_ = -1;   // smoothed, so the numbers don't flicker
     bool skipped_ = false;           // yt-dlp found a file already there

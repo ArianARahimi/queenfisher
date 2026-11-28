@@ -34,9 +34,8 @@ bool runs(const QString &program, const QString &flag, const QString &expected)
 {
     QProcess p;
     p.start(program, {flag});
-    if (!p.waitForFinished(30000) || p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0)
-        return false;
-    return QString::fromUtf8(p.readAllStandardOutput()).contains(expected);
+    return p.waitForFinished(30000) && p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0
+           && QString::fromUtf8(p.readAllStandardOutput()).contains(expected);
 }
 
 QByteArray fileHash(const QString &file)
@@ -172,8 +171,7 @@ bool FetchedTool::install(const QString &zip, const QString &expectedSha256, con
     p.start(unzipper, args);
     if (!p.waitForFinished(300000) || p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0)
         return fail("Couldn't unpack " + name_);
-    // Catches a zip replaced during the unpack (not one swapped back before this check): the
-    // first hash and the unpack read the file, so a replacement in between shows up here.
+    // A zip replaced while it was unpacked shows up here; one swapped back in time doesn't.
     if (fileHash(zip) != expectedSha256.toLatin1())
         return fail("The " + name_ + " download changed while it was being unpacked");
 

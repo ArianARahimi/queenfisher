@@ -20,34 +20,25 @@ namespace {
 
 bool privateAddress(const QHostAddress &address)
 {
-    // Everything that is not routed globally, so a thumbnail can never reach this computer
-    // or its network. toIPv4Address maps only ::ffff:, so 6to4 (2002::/16) and Teredo
-    // (2001::/32) are blocked as ranges. 64:ff9b::/96 embeds a v4 address in its last
-    // four bytes; on IPv6-only networks with NAT64 (several carriers, Apple) DNS64 gives
-    // every v4-only host a 64:ff9b:: address, so the whole range is decoded and checked.
-    struct Net
-    {
-        QHostAddress first;
-        int prefix;
-    };
-    static const Net privateNets[] = {{QHostAddress("0.0.0.0"), 8}, {QHostAddress("10.0.0.0"), 8}, {QHostAddress("100.64.0.0"), 10},
-        {QHostAddress("127.0.0.0"), 8}, {QHostAddress("169.254.0.0"), 16}, {QHostAddress("172.16.0.0"), 12},
-        {QHostAddress("192.0.0.0"), 24}, {QHostAddress("192.168.0.0"), 16}, {QHostAddress("198.18.0.0"), 15},
-        {QHostAddress("224.0.0.0"), 4}, {QHostAddress("240.0.0.0"), 4}, {QHostAddress("::"), 128}, {QHostAddress("::1"), 128},
-        {QHostAddress("2001::"), 32}, {QHostAddress("2002::"), 16}, {QHostAddress("fc00::"), 7}, {QHostAddress("fe80::"), 10},
-        {QHostAddress("ff00::"), 8}};
+    // Everything not routed globally. 6to4 and Teredo are refused as whole ranges.
+    static const auto privateNets = [] {
+        QList<QPair<QHostAddress, int>> nets;
+        for (const char *net : {"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
+                 "192.0.0.0/24", "192.168.0.0/16", "198.18.0.0/15", "224.0.0.0/4", "240.0.0.0/4", "::/128", "::1/128", "2001::/32",
+                 "2002::/16", "fc00::/7", "fe80::/10", "ff00::/8"})
+            nets.append(QHostAddress::parseSubnet(net));
+        return nets;
+    }();
     bool ok = false;
-    const QHostAddress v4(address.toIPv4Address(&ok));   // also ::ffff:a.b.c.d
-    for (const auto &net : privateNets)
-        if (address.isInSubnet(net.first, net.prefix) || (ok && v4.isInSubnet(net.first, net.prefix)))
-            return true;
-    if (address.isInSubnet(QHostAddress("64:ff9b::"), 96)) {
+    QHostAddress v4(address.toIPv4Address(&ok));   // ::ffff:a.b.c.d
+    if (!ok && address.isInSubnet(QHostAddress("64:ff9b::"), 96)) {   // NAT64: the v4 address is the last four bytes
         const Q_IPV6ADDR b = address.toIPv6Address();
-        const QHostAddress v4(quint32(b[12]) << 24 | quint32(b[13]) << 16 | quint32(b[14]) << 8 | b[15]);
-        for (const auto &net : privateNets)
-            if (v4.isInSubnet(net.first, net.prefix))
-                return true;
+        v4 = QHostAddress(quint32(b[12]) << 24 | quint32(b[13]) << 16 | quint32(b[14]) << 8 | b[15]);
+        ok = true;
     }
+    for (const auto &net : privateNets)
+        if (address.isInSubnet(net) || (ok && v4.isInSubnet(net)))
+            return true;
     return false;
 }
 
@@ -120,7 +111,7 @@ QString pickThumbnail(const QJsonObject &o)
     int bestScore = -1;
     for (const auto &v : o.value("thumbnails").toArray()) {
         const QJsonObject t = v.toObject();
-        const QUrl url = QUrl(t.value("url").toString());
+        const QUrl url(t.value("url").toString());
         if (!isThumbnailUrl(url))
             continue;
         const int score = t.value("width").toInt() * t.value("height").toInt() + t.value("preference").toInt();
@@ -129,7 +120,7 @@ QString pickThumbnail(const QJsonObject &o)
             bestScore = score;
         }
     }
-    if (const QUrl url = QUrl(o.value("thumbnail").toString()); best.isEmpty() && isThumbnailUrl(url))
+    if (const QUrl url(o.value("thumbnail").toString()); best.isEmpty() && isThumbnailUrl(url))
         best = url.toString();
     return best;
 }

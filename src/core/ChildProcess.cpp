@@ -30,8 +30,7 @@ void stop(QProcess &p, bool hard)
 #else
     // Windows has no signals for console programs; taskkill /T ends the process and its children.
     Q_UNUSED(hard);
-    auto *q = new QProcess;
-    q->setParent(QCoreApplication::instance());
+    auto *q = new QProcess(QCoreApplication::instance());
     QObject::connect(q, &QProcess::finished, q, &QObject::deleteLater);
     QObject::connect(q, &QProcess::errorOccurred, q, &QObject::deleteLater);
     q->start(taskkill(), {"/T", "/F", "/PID", QString::number(pid)});

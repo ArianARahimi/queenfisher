@@ -17,7 +17,7 @@ bool makePrivateFolder(const QString &dir)
     if (QFile::exists(path))
         return QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     const QString parent = QFileInfo(path).absolutePath();
-    if (parent.isEmpty() || !QDir().mkpath(parent))
+    if (!QDir().mkpath(parent))
         return false;
     return ::mkdir(path.toUtf8().constData(), 0700) == 0 || QFile::exists(path);
 #endif
