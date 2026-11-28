@@ -6,6 +6,10 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <QSet>
+#include <QThread>
+
+#include <memory>
 
 namespace {
 constexpr int keep = 1000;   // oldest entries drop off after this many
@@ -19,12 +23,24 @@ Library::Library(QString file, QObject *parent) : QObject(parent), file_(std::mo
 
 void Library::forgetMissing()
 {
-    const qsizetype before = entries_.size();
-    entries_.removeIf([](const Entry &e) { return !QFileInfo::exists(e.file); });
-    if (entries_.size() == before)
-        return;
-    save();
-    emit changed();
+    // Up to 1000 files to check: off the window's thread.
+    auto missing = std::make_shared<QSet<QString>>();
+    auto snapshot = std::make_shared<QList<Entry>>(entries_);
+    auto *worker = QThread::create([snapshot, missing] {
+        for (const Entry &e : *snapshot)
+            if (!QFileInfo::exists(e.file))
+                missing->insert(e.file);
+    });
+    connect(worker, &QThread::finished, this, [this, worker, missing] {
+        delete worker;
+        const qsizetype before = entries_.size();
+        entries_.removeIf([missing](const Entry &e) { return missing->contains(e.file); });
+        if (entries_.size() == before)
+            return;
+        save();
+        emit changed();
+    });
+    worker->start();
 }
 
 void Library::add(const Entry &entry)
