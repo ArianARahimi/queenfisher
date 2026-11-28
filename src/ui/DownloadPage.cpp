@@ -536,7 +536,7 @@ void DownloadPage::quickPreview(const QString &link)
     quickId_ = id;
     const auto request = [](const QUrl &url, int timeout) {
         QNetworkRequest req(url);
-        req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+        req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy); // a redirect is not re-checked
         req.setTransferTimeout(timeout);
         return req;
     };
@@ -571,7 +571,7 @@ void DownloadPage::quickPicture(const QString &id, QStringList sizes)
     if (sizes.isEmpty())
         return;
     QNetworkRequest req(QUrl("https://i.ytimg.com/vi/" + id + "/" + sizes.takeFirst() + ".jpg"));
-    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy); // a redirect is not re-checked
     req.setTransferTimeout(10000);
     QNetworkReply *reply = net_->get(req);
     connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 got, qint64 total) {

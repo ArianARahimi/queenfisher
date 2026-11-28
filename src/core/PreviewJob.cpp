@@ -20,12 +20,25 @@ namespace {
 
 bool privateAddress(const QHostAddress &address)
 {
-    static const char *privateNets[] = {"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
-        "192.168.0.0/16", "::/128", "::1/128", "fc00::/7", "fe80::/10"};
+    // Everything that is not routed globally, so a thumbnail can never reach this computer
+    // or its network. toIPv4Address maps only ::ffff:, so the v6 ranges that embed a v4
+    // address (6to4 2002::/16, Teredo 2001::/32, translation 64:ff9b::/96) are blocked as
+    // ranges rather than decoded.
+    struct Net
+    {
+        QHostAddress first;
+        int prefix;
+    };
+    static const Net privateNets[] = {{QHostAddress("0.0.0.0"), 8}, {QHostAddress("10.0.0.0"), 8}, {QHostAddress("100.64.0.0"), 10},
+        {QHostAddress("127.0.0.0"), 8}, {QHostAddress("169.254.0.0"), 16}, {QHostAddress("172.16.0.0"), 12},
+        {QHostAddress("192.0.0.0"), 24}, {QHostAddress("192.168.0.0"), 16}, {QHostAddress("198.18.0.0"), 15},
+        {QHostAddress("224.0.0.0"), 4}, {QHostAddress("240.0.0.0"), 4}, {QHostAddress("::"), 128}, {QHostAddress("::1"), 128},
+        {QHostAddress("64:ff9b::"), 96}, {QHostAddress("2001::"), 32}, {QHostAddress("2002::"), 16}, {QHostAddress("fc00::"), 7},
+        {QHostAddress("fe80::"), 10}, {QHostAddress("ff00::"), 8}};
     bool ok = false;
     const QHostAddress v4(address.toIPv4Address(&ok));   // also ::ffff:a.b.c.d
-    for (const char *net : privateNets)
-        if (address.isInSubnet(QHostAddress::parseSubnet(net)) || (ok && v4.isInSubnet(QHostAddress::parseSubnet(net))))
+    for (const auto &net : privateNets)
+        if (address.isInSubnet(net.first, net.prefix) || (ok && v4.isInSubnet(net.first, net.prefix)))
             return true;
     return false;
 }
@@ -84,6 +97,14 @@ namespace {
 
 constexpr int timeoutMs = 60000;
 
+// A picture URL yt-dlp would hand over: https, a public host, a picture extension. The magic
+// bytes, not the name, decide what is shown.
+bool isThumbnailUrl(const QUrl &url)
+{
+    const QString path = url.path().toLower();
+    return url.scheme() == "https" && publicHost(url) && (path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png"));
+}
+
 // Largest JPEG or PNG thumbnail; WebP only as a last resort, since not every Qt can show it.
 QString pickThumbnail(const QJsonObject &o)
 {
@@ -91,19 +112,17 @@ QString pickThumbnail(const QJsonObject &o)
     int bestScore = -1;
     for (const auto &v : o.value("thumbnails").toArray()) {
         const QJsonObject t = v.toObject();
-        const QString url = t.value("url").toString();
-        const QString path = QUrl(url).path().toLower();
-        if (!url.startsWith("https://") || !publicHost(QUrl(url))
-            || !(path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png")))
+        const QUrl url = QUrl(t.value("url").toString());
+        if (!isThumbnailUrl(url))
             continue;
         const int score = t.value("width").toInt() * t.value("height").toInt() + t.value("preference").toInt();
         if (score > bestScore) {
-            best = url;
+            best = url.toString();
             bestScore = score;
         }
     }
-    if (const QString url = o.value("thumbnail").toString(); best.isEmpty() && url.startsWith("https://") && publicHost(QUrl(url)))
-        best = url;
+    if (const QUrl url = QUrl(o.value("thumbnail").toString()); best.isEmpty() && isThumbnailUrl(url))
+        best = url.toString();
     return best;
 }
 
