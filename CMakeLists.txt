@@ -51,7 +51,7 @@ target_compile_options(queenfisher PRIVATE
 # Hardening: stack protector, FORTIFY (optimised builds only) and BIND_NOW.
 target_compile_options(queenfisher PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-fstack-protector-strong>)
 if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT CMAKE_BUILD_TYPE STREQUAL "")
-    target_compile_options(queenfisher PRIVATE -D_FORTIFY_SOURCE=3)
+    target_compile_options(queenfisher PRIVATE -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3)
 endif()
 if(UNIX AND NOT APPLE)
     target_link_options(queenfisher PRIVATE -Wl,-z,now)
