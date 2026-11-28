@@ -23,7 +23,6 @@ public:
 
 private:
     double itemFraction() const;
-    double partWeight(int part) const;
 
     int item_ = 0, items_ = 1;
     int part_ = -1, parts_ = 1;

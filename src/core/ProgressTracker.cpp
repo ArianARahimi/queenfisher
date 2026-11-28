@@ -83,39 +83,31 @@ qint64 ProgressTracker::knownBytes() const
     return sum;
 }
 
+// Each part counts by its size: real, else the preview's (sound is sometimes the bigger one),
+// else a guess from the parts sized so far.
 double ProgressTracker::itemFraction() const
 {
-    double sum = 0;
-    for (int p = 0; p < parts_; ++p)
-        sum += partWeight(p) * partDone_.value(p);
-    return std::clamp(sum, 0.0, 1.0);
-}
-
-// A part's share of the item, by size where known.
-double ProgressTracker::partWeight(int part) const
-{
     if (parts_ == 1)
-        return 1;
-    // Sizes from the preview fill in parts that haven't started (sound is sometimes the bigger one).
-    if (items_ == 1 && expected_.size() == parts_) {
-        double total = 0;
+        return std::clamp(partDone_.value(0), 0.0, 1.0);
+    double previewTotal = 0;
+    if (items_ == 1 && expected_.size() == parts_)
         for (int p = 0; p < parts_; ++p)
-            total += sizes_.value(p) > 0 ? sizes_.value(p) : expected_.value(p);
-        if (total > 0)
-            return (sizes_.value(part) > 0 ? sizes_.value(part) : expected_.value(part)) / total;
-    }
+            previewTotal += sizes_.value(p) > 0 ? sizes_.value(p) : expected_.value(p);
     qint64 known = 0;
     int knownCount = 0;
     for (qint64 s : sizes_)
         if (s > 0)
             known += s, ++knownCount;
-    if (knownCount == 0)
-        return part == 0 ? 1 - guessedLaterPartShare * (parts_ - 1) : guessedLaterPartShare;
-
-    const double guess = double(known) / knownCount * guessedLaterPartShare;
-    double total = 0;
-    for (int p = 0; p < parts_; ++p)
-        total += sizes_.value(p) > 0 ? sizes_.value(p) : guess;
-    const double mine = sizes_.value(part) > 0 ? sizes_.value(part) : guess;
-    return mine / total;
+    const double guess = knownCount ? double(known) / knownCount * guessedLaterPartShare : 0;
+    double total = 0, done = 0;
+    for (int p = 0; p < parts_; ++p) {
+        const qint64 size = sizes_.value(p);
+        const double w = previewTotal > 0  ? (size > 0 ? size : expected_.value(p))
+                         : knownCount == 0 ? (p == 0 ? 1 - guessedLaterPartShare * (parts_ - 1) : guessedLaterPartShare)
+                         : size > 0        ? size
+                                           : guess;
+        total += w;
+        done += w * partDone_.value(p);
+    }
+    return total > 0 ? std::clamp(done / total, 0.0, 1.0) : 0;
 }
