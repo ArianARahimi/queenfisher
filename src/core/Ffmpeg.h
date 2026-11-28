@@ -18,5 +18,5 @@ protected:
     bool keep(const QFileInfo &f) const override;
     QStringList programs() const override { return {exe("ffmpeg"), exe("ffprobe")}; }
     QString versionFlag() const override { return "-version"; }
-    QString versionPrefix() const override { return "ffmpeg version"; }
+    QString versionText(const QString &program) const override { return QFileInfo(program).completeBaseName() + " version"; }
 };

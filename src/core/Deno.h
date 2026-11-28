@@ -24,5 +24,5 @@ protected:
     bool keep(const QFileInfo &f) const override { return f.fileName() == exe("deno"); }
     QStringList programs() const override { return {exe("deno")}; }
     QString versionFlag() const override { return "--version"; }
-    QString versionPrefix() const override { return version; }
+    QString versionText(const QString &) const override { return "deno " + QString(version).mid(1); }
 };

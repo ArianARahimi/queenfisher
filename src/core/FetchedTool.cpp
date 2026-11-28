@@ -186,7 +186,7 @@ bool FetchedTool::install(const QString &zip, const QString &expectedSha256, con
         stamped += fileHash(fresh + "/" + name) + " " + name.toUtf8() + "\n";
     for (const QString &program : programs()) {
         QFile::setPermissions(fresh + "/" + program, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
-        if (!QFile::exists(fresh + "/" + program) || !runs(fresh + "/" + program, versionFlag(), versionPrefix()))
+        if (!QFile::exists(fresh + "/" + program) || !runs(fresh + "/" + program, versionFlag(), versionText(program)))
             return fail("The " + name_ + " download doesn't work: " + program);
     }
     QFile stamp(fresh + "/" + stampName);
