@@ -11,6 +11,10 @@
 
 #ifdef Q_OS_WIN
 #include <windows.h>
+#else
+#include <QFile>
+#include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 namespace {
@@ -98,6 +102,12 @@ QString SingleInstance::userKey()
 
 bool SingleInstance::askRunning(const LaunchTokens &tokens) const
 {
+#ifndef Q_OS_WIN
+    // Only this user's own socket answers: a symlink or file planted there would get the launch tokens.
+    struct stat st{};
+    if (::lstat(QFile::encodeName(name_).constData(), &st) != 0 || !S_ISSOCK(st.st_mode) || st.st_uid != ::geteuid())
+        return false;
+#endif
     QLocalSocket socket;
     socket.connectToServer(name_);
     if (!socket.waitForConnected(1000))
