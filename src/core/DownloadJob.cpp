@@ -5,6 +5,7 @@
 #include "OutputGate.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QHash>
 #include <QJsonArray>
@@ -89,7 +90,7 @@ DownloadJob::DownloadJob(Options options, Engine *engine, QObject *parent)
 DownloadJob::~DownloadJob()
 {
     if (gate_) {   // removed while its files were being checked
-        gateCancelled_.store(true);   // stop between files; the current probe still finishes
+        gateCancelled_.store(true);   // stop between files and kill the current probe
         gate_->wait();
         delete gate_;
     }
@@ -437,8 +438,10 @@ void DownloadJob::checkOutputs()
     const QStringList files = outputs_;
     auto problems = std::make_shared<QStringList>();
     gate_ = QThread::create([this, files, problems, ffprobe, format = options_.format] {
+        QElapsedTimer t;   // 5 min total for the whole gate; past it the rest count as unchecked
+        t.start();
         for (const QString &file : files) {
-            if (gateCancelled_.load())
+            if (gateCancelled_.load() || t.hasExpired(300000))
                 break;
             problems->append(OutputGate::problem(file, format, ffprobe, gateCancelled_));
         }

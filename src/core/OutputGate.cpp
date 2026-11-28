@@ -1,6 +1,7 @@
 #include "OutputGate.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -56,16 +57,10 @@ Probe probe(const QString &file, const QString &ffprobe, const std::atomic<bool>
     QProcess p;
     p.start(ffprobe, {"-v", "error", "-of", "json", "-show_entries",
                          "format=format_name:stream=codec_type,codec_name:stream_disposition=attached_pic", file});
-    const int timeout = 60000;
-    int elapsed = 0;
+    QElapsedTimer t;
+    t.start();
     while (!p.waitForFinished(100)) {
-        if (stop) {
-            p.kill();
-            p.waitForFinished(1000);
-            return {};
-        }
-        elapsed += 100;
-        if (elapsed >= timeout) {
+        if (stop || t.hasExpired(60000)) {
             p.kill();
             p.waitForFinished(1000);
             return {};
