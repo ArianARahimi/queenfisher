@@ -153,7 +153,7 @@ DownloadPage::DownloadPage(YtDlpEngine *engine, Library *library, Ffmpeg *ffmpeg
         return box.clickedButton() == replace;
     };
     askSignIn = [this](const QString &site) {
-        const QString shown = AppSettings::shownHost(site);
+        const QString shown = shownHost(site);
         QMessageBox box(QMessageBox::Question, "Browser sign-in", shown + " wants a sign-in.", QMessageBox::NoButton, window());
         box.setTextFormat(Qt::PlainText);
         box.setInformativeText("Use your default browser's sign-in for " + shown

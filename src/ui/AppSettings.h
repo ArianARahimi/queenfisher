@@ -23,7 +23,6 @@ public:
     bool signInAllowed(const QString &url) const;   // sign-in on, and the link's site allowed
     void allowSignIn(const QString &url);           // remember the link's site
     static QString siteOf(const QString &url);      // host without "www."
-    static QString shownHost(const QString &site);  // punycode for IDN, original in brackets
     bool minimizeToTray() const;
     void setMinimizeToTray(bool on);
     bool updateCheck() const;         // ask GitHub once a day for a newer Queenfisher
