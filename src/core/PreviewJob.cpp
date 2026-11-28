@@ -21,9 +21,10 @@ namespace {
 bool privateAddress(const QHostAddress &address)
 {
     // Everything that is not routed globally, so a thumbnail can never reach this computer
-    // or its network. toIPv4Address maps only ::ffff:, so the v6 ranges that embed a v4
-    // address (6to4 2002::/16, Teredo 2001::/32, translation 64:ff9b::/96) are blocked as
-    // ranges rather than decoded.
+    // or its network. toIPv4Address maps only ::ffff:, so 6to4 (2002::/16) and Teredo
+    // (2001::/32) are blocked as ranges. 64:ff9b::/96 embeds a v4 address in its last
+    // four bytes; on IPv6-only networks with NAT64 (several carriers, Apple) DNS64 gives
+    // every v4-only host a 64:ff9b:: address, so the whole range is decoded and checked.
     struct Net
     {
         QHostAddress first;
@@ -33,13 +34,27 @@ bool privateAddress(const QHostAddress &address)
         {QHostAddress("127.0.0.0"), 8}, {QHostAddress("169.254.0.0"), 16}, {QHostAddress("172.16.0.0"), 12},
         {QHostAddress("192.0.0.0"), 24}, {QHostAddress("192.168.0.0"), 16}, {QHostAddress("198.18.0.0"), 15},
         {QHostAddress("224.0.0.0"), 4}, {QHostAddress("240.0.0.0"), 4}, {QHostAddress("::"), 128}, {QHostAddress("::1"), 128},
-        {QHostAddress("64:ff9b::"), 96}, {QHostAddress("2001::"), 32}, {QHostAddress("2002::"), 16}, {QHostAddress("fc00::"), 7},
-        {QHostAddress("fe80::"), 10}, {QHostAddress("ff00::"), 8}};
+        {QHostAddress("2001::"), 32}, {QHostAddress("2002::"), 16}, {QHostAddress("fc00::"), 7}, {QHostAddress("fe80::"), 10},
+        {QHostAddress("ff00::"), 8}};
     bool ok = false;
     const QHostAddress v4(address.toIPv4Address(&ok));   // also ::ffff:a.b.c.d
     for (const auto &net : privateNets)
         if (address.isInSubnet(net.first, net.prefix) || (ok && v4.isInSubnet(net.first, net.prefix)))
             return true;
+    if (address.isInSubnet(QHostAddress("64:ff9b::"), 96)) {
+        const QString str = address.toString();   // 64:ff9b::c0a8:101 (hex hextets)
+        const int pos = str.indexOf("::");
+        if (pos > 0) {
+            const auto parts = str.mid(pos + 2).split(':');
+            if (parts.size() == 2) {   // last two hextets = last four bytes
+                const quint32 v4 = (quint32(parts[0].toULong(nullptr, 16)) << 16) | quint32(parts[1].toULong(nullptr, 16));
+                const QHostAddress v4Addr(v4);
+                for (const auto &net : privateNets)
+                    if (v4Addr.isInSubnet(net.first, net.prefix))
+                        return true;
+            }
+        }
+    }
     return false;
 }
 
