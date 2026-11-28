@@ -187,7 +187,10 @@ QByteArray cookiesForSite(const QByteArray &cookiesTxt, const QString &site)
         QString domain = QString::fromUtf8(line.left(tab)).toLower().mid(httpOnly ? 10 : 0);
         if (domain.startsWith('.'))
             domain = domain.mid(1);
-        if (domain.contains('.') && (domain == wanted || domain.endsWith("." + wanted) || wanted.endsWith("." + domain)))
+        // Exact match always; subdomain rules only when both have a dot, so a bare TLD
+        // (wanted = "com") does not match every .com cookie.
+        if (domain == wanted
+            || (domain.contains('.') && wanted.contains('.') && (domain.endsWith("." + wanted) || wanted.endsWith("." + domain))))
             out += line + "\n";
     }
     return out;
