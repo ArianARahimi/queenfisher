@@ -3,9 +3,10 @@
 #include <QDateTime>
 #include <QList>
 #include <QObject>
+#include <QSet>
 #include <QString>
 
-#include <atomic>
+#include <thread>
 
 // Finished downloads, remembered between runs in a small JSON file.
 class Library : public QObject
@@ -21,11 +22,12 @@ public:
     };
 
     explicit Library(QString file, QObject *parent = nullptr);
+    ~Library() override;
     const QList<Entry> &entries() const { return entries_; }   // newest first
     void add(const Entry &entry);
     void remove(int index);
-    void forgetMissing();   // drops entries whose file was moved or deleted
-    bool scanning() const { return scanning_; }   // true while the missing-file scan is in
+    void forgetMissing();   // drops entries whose file was moved or deleted, checked off the window's thread
+    void settle();          // waits for that check and applies it now
 
 signals:
     void changed();
@@ -36,6 +38,6 @@ private:
 
     QString file_;
     QList<Entry> entries_;
-    std::atomic<bool> scanning_ = false;   // a missing-file scan is in progress
-    int scanRun_ = 0;   // overlapping scans: only the newest gets the say
+    std::thread scanner_;
+    QSet<QString> missing_;   // written by scanner_, read once it has finished
 };

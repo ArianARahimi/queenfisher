@@ -13,10 +13,7 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSysInfo>
-#include <QThread>
 #include <QTimer>
-
-#include <memory>
 
 namespace {
 
@@ -66,11 +63,10 @@ QString YtDlpEngine::managedPath() const
 }
 
 // Only a copy Queenfisher signature-checked itself: one found on the computer is never run.
-// The first hash is still running: the trust state isn't known yet, so wait for it.
+// Settles a hash still running first: the trust state isn't known until then.
 QString YtDlpEngine::path() const
 {
-    while (recognizing_)
-        QThread::usleep(1000);
+    const_cast<YtDlpEngine *>(this)->settle();
     return trusted_ && QFile::exists(managedPath()) ? managedPath() : QString();
 }
 
@@ -79,52 +75,60 @@ void YtDlpEngine::recognize()
     const QString file = managedPath();
     if (QFile::exists(file) && !watcher_.files().contains(file))
         watcher_.addPath(file);   // a copy over it changes the file, not the folder
-    // The binary is about 35 MB: hash it off the window's thread.
-    auto hash = std::make_shared<QString>();
-    auto *worker = QThread::create([file, hash] {
-        *hash = QFile::exists(file) ? fileHash(file) : QString();
+    if (hasher_.joinable()) {
+        rehash_ = true;
+        return;
+    }
+    hasher_ = std::thread([this, file, n = ++hashRun_] {
+        hashed_ = QFile::exists(file) ? fileHash(file) : QString();
+        QMetaObject::invokeMethod(
+            this,
+            [this, n] {
+                if (n == hashRun_)
+                    settle();
+            },
+            Qt::QueuedConnection);
     });
-    const int n = ++hashRun_;
-    recognizing_.store(true);
-    connect(worker, &QThread::finished, worker, [worker] { QMetaObject::invokeMethod(worker, "deleteLater", Qt::UniqueConnection); });
-    connect(
-        worker, &QThread::finished, this,
-        [this, n, hash] {
-            if (n != hashRun_)
-                return;   // a newer hash got the say
-            recognizeWithHash(*hash);
-        },
-        Qt::DirectConnection);   // runs on the worker: path() is busy spinning for this
-    worker->start();
 }
 
-void YtDlpEngine::recognizeWithHash(const QString &hash)
+void YtDlpEngine::settle()
+{
+    while (hasher_.joinable()) {
+        hasher_.join();
+        if (std::exchange(rehash_, false))
+            recognize();
+        else
+            adopt(hashed_);
+    }
+}
+
+void YtDlpEngine::adopt(const QString &hash)
 {
     const auto known = std::find_if(stamp_.known.cbegin(), stamp_.known.cend(), [&](const auto &k) { return k.first == hash; });
     const bool wasTrusted = std::exchange(trusted_, !hash.isEmpty() && known != stamp_.known.cend());
-    if (trusted_) {
-        const QString file = managedPath();
-        QString version = known->second;
-        if (version.isEmpty()) {   // kept from before versions were noted: ask it
-            QProcess p;
-            p.start(file, {"--version"});
-            version = p.waitForFinished(30000) ? QString::fromUtf8(p.readAllStandardOutput()).trimmed() : QString();
-            remember(hash, version);
-        }
-        if (version != stamp_.version && !version.isEmpty()) {
-            // Put back by hand: the version it replaced isn't brought back by the next automatic check.
-            if (!stamp_.version.isEmpty() && compareVersions(version, stamp_.version) < 0)
-                stamp_.skip = stamp_.version;
-            emit logLine("Using yt-dlp " + version + ", the copy now in Queenfisher's folder");
-            stamp_.version = version;
-            stamp_.channel = version.count('.') > 2 ? Nightly : Stable;   // nightlies carry a time too
-            saveStamp();
-        }
-    } else if (!hash.isEmpty() && wasTrusted) {
-        emit logLine("The yt-dlp in Queenfisher's folder isn't a copy it checked, so it won't be used");
+    if (!trusted_) {
+        if (!hash.isEmpty() && wasTrusted)
+            emit logLine("The yt-dlp in Queenfisher's folder isn't a copy it checked, so it won't be used");
+        emit readyChanged();   // busy() changed too, now the hash is in
+        return;
     }
-    recognizing_.store(false);
-    emit readyChanged();   // the trust state is settled: waiting work goes on
+    QString version = known->second;
+    if (version.isEmpty()) {   // kept from before versions were noted: ask it
+        QProcess p;
+        p.start(managedPath(), {"--version"});
+        version = p.waitForFinished(30000) ? QString::fromUtf8(p.readAllStandardOutput()).trimmed() : QString();
+        remember(hash, version);
+    }
+    if (version != stamp_.version && !version.isEmpty()) {
+        // Put back by hand: the version it replaced isn't brought back by the next automatic check.
+        if (!stamp_.version.isEmpty() && compareVersions(version, stamp_.version) < 0)
+            stamp_.skip = stamp_.version;
+        emit logLine("Using yt-dlp " + version + ", the copy now in Queenfisher's folder");
+        stamp_.version = version;
+        stamp_.channel = version.count('.') > 2 ? Nightly : Stable;   // nightlies carry a time too
+        saveStamp();
+    }
+    emit readyChanged();
 }
 
 void YtDlpEngine::remember(const QString &hash, const QString &version)
@@ -346,6 +350,8 @@ void YtDlpEngine::install(Channel channel, const QString &tag, bool sameChannel)
 
 YtDlpEngine::~YtDlpEngine()
 {
+    if (hasher_.joinable())
+        hasher_.join();
     for (QProcess *p : findChildren<QProcess *>())   // a version check still running when Queenfisher quits
         ChildProcess::stopAndWait(*p);
 }
@@ -503,15 +509,11 @@ void YtDlpEngine::saveStamp() const
     for (const auto &[hash, version] : stamp_.known)
         known.append(QJsonObject{{"sha256", hash}, {"version", version}});
     QFile f(managedPath() + ".json");
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate, QFile::ReadOwner | QFile::WriteOwner))
-        return;
-    f.write(QJsonDocument(
-        QJsonObject{{"version", stamp_.version}, {"channel", channelName(stamp_.channel)}, {"checked", double(stamp_.checked)},
-            {"known", known}, {"skip", stamp_.skip}, {"signed", double(stamp_.signedAt)}})
-            .toJson());
-#ifdef Q_OS_WIN
-#else
-    QFile::setPermissions(managedPath() + ".json", QFile::ReadOwner | QFile::WriteOwner);
-#endif
+    // 0600 before anything is written: it lists the copies Queenfisher trusts.
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.setPermissions(QFile::ReadOwner | QFile::WriteOwner))
+        f.write(QJsonDocument(
+            QJsonObject{{"version", stamp_.version}, {"channel", channelName(stamp_.channel)}, {"checked", double(stamp_.checked)},
+                {"known", known}, {"skip", stamp_.skip}, {"signed", double(stamp_.signedAt)}})
+                .toJson());
 }
 #pragma endregion

@@ -6,10 +6,6 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
-#include <QSet>
-#include <QThread>
-
-#include <memory>
 
 namespace {
 constexpr int keep = 1000;   // oldest entries drop off after this many
@@ -21,36 +17,37 @@ Library::Library(QString file, QObject *parent) : QObject(parent), file_(std::mo
     forgetMissing();
 }
 
+Library::~Library()
+{
+    if (scanner_.joinable())
+        scanner_.join();
+}
+
 void Library::forgetMissing()
 {
-    // Up to 1000 files to check: off the window's thread.
-    auto missing = std::make_shared<QSet<QString>>();
-    auto snapshot = std::make_shared<QList<Entry>>(entries_);
-    const int n = ++scanRun_;
-    scanning_.store(true);
-    auto *worker = QThread::create([snapshot, missing] {
-        for (const Entry &e : *snapshot)
-            if (!QFileInfo::exists(e.file))
-                missing->insert(e.file);
+    settle();   // one check at a time; the one running may predate a deletion
+    QStringList files;
+    for (const Entry &e : entries_)
+        files.append(e.file);
+    missing_.clear();
+    scanner_ = std::thread([this, files] {
+        for (const QString &f : files)
+            if (!QFileInfo::exists(f))
+                missing_.insert(f);
+        QMetaObject::invokeMethod(this, &Library::settle, Qt::QueuedConnection);
     });
-    connect(worker, &QThread::finished, worker, [worker] { QMetaObject::invokeMethod(worker, "deleteLater", Qt::UniqueConnection); });
-    connect(
-        worker, &QThread::finished, this,
-        [this, n, missing] {
-            if (n != scanRun_)
-                return;   // a newer scan got the say
-            const qsizetype before = entries_.size();
-            entries_.removeIf([missing](const Entry &e) {
-                return missing->contains(e.file) && !QFileInfo::exists(e.file);   // gone for good, not re-downloaded
-            });
-            if (entries_.size() != before) {
-                save();
-                emit changed();
-            }
-            scanning_.store(false);
-        },
-        Qt::DirectConnection);   // runs on the worker: the window's thread is busy waiting for this
-    worker->start();
+}
+
+void Library::settle()
+{
+    if (!scanner_.joinable())
+        return;
+    scanner_.join();
+    // Checked again here: a file can come back (downloaded again) while the check ran.
+    if (entries_.removeIf([this](const Entry &e) { return missing_.contains(e.file) && !QFileInfo::exists(e.file); }) > 0) {
+        save();
+        emit changed();
+    }
 }
 
 void Library::add(const Entry &entry)

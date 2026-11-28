@@ -9,7 +9,7 @@
 #include <QPair>
 #include <QTimer>
 
-#include <atomic>
+#include <thread>
 
 class QNetworkReply;
 
@@ -30,7 +30,7 @@ public:
 
     QString path() const override;
     QString version() const override;
-    bool busy() const override { return busy_ || recognizing_; }   // recognizing: the first hash is in
+    bool busy() const override { return busy_ || hasher_.joinable(); }
     void repair(Done done) override;
 
     void checkDaily();   // installs on first run, otherwise updates at most once a day; call when idle
@@ -67,8 +67,9 @@ private:
 
     void run(Channel channel, bool force, const Done &done, Asked asked = Auto);
     void offerNightly(const Done &done, const QString &message);
-    void recognize();   // the file in place changed: adopt it if it's a known copy, else refuse it
-    void recognizeWithHash(const QString &hash);   // the hash is in: do the rest on the window's thread
+    void recognize(); // the file in place changed: hash it off the window's thread
+    void settle(); // waits for that hash, then adopts the file if it's a known copy, else refuses it
+    void adopt(const QString &hash);
     void remember(const QString &hash, const QString &version);
     void install(Channel channel, const QString &tag, bool sameChannel);
     void finish(bool changed, const QString &message);
@@ -82,8 +83,10 @@ private:
     QString dir_;
     Stamp stamp_;
     bool trusted_ = false;   // the file in place is a known copy
-    std::atomic<bool> recognizing_ = false; // the first hash is still running
-    int hashRun_ = 0; // overlapping hashes: only the newest gets the say
+    std::thread hasher_;
+    QString hashed_; // written by hasher_, read once it has been joined
+    bool rehash_ = false; // the file changed again while hasher_ ran
+    int hashRun_ = 0; // a finished hash only settles if no newer one started
     QFileSystemWatcher watcher_;
     QTimer settle_;          // waits for a copy by hand to finish before looking at it
     bool busy_ = false;

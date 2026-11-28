@@ -10,7 +10,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
-#include <QThread>
 #include <QTreeWidget>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -79,14 +78,11 @@ LibraryPage::LibraryPage(Library *library, QWidget *parent) : QWidget(parent), l
     refill();
 }
 
-// Opening the tab drops files that were moved or deleted since. The re-scan settles before
-// the tab is shown, so a file deleted a moment ago doesn't flash in and out under the cursor.
+// Opening the tab drops files that were moved or deleted since, before the tab is shown.
 void LibraryPage::showEvent(QShowEvent *event)
 {
     library_->forgetMissing();
-    while (library_->scanning())
-        QThread::usleep(1000);
-    refill();
+    library_->settle();
     QWidget::showEvent(event);
 }
 
