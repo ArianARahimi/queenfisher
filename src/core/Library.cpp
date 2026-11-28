@@ -26,20 +26,30 @@ void Library::forgetMissing()
     // Up to 1000 files to check: off the window's thread.
     auto missing = std::make_shared<QSet<QString>>();
     auto snapshot = std::make_shared<QList<Entry>>(entries_);
+    const int n = ++scanRun_;
+    scanning_.store(true);
     auto *worker = QThread::create([snapshot, missing] {
         for (const Entry &e : *snapshot)
             if (!QFileInfo::exists(e.file))
                 missing->insert(e.file);
     });
-    connect(worker, &QThread::finished, this, [this, worker, missing] {
-        delete worker;
-        const qsizetype before = entries_.size();
-        entries_.removeIf([missing](const Entry &e) { return missing->contains(e.file); });
-        if (entries_.size() == before)
-            return;
-        save();
-        emit changed();
-    });
+    connect(worker, &QThread::finished, worker, [worker] { QMetaObject::invokeMethod(worker, "deleteLater", Qt::UniqueConnection); });
+    connect(
+        worker, &QThread::finished, this,
+        [this, n, missing] {
+            if (n != scanRun_)
+                return;   // a newer scan got the say
+            const qsizetype before = entries_.size();
+            entries_.removeIf([missing](const Entry &e) {
+                return missing->contains(e.file) && !QFileInfo::exists(e.file);   // gone for good, not re-downloaded
+            });
+            if (entries_.size() != before) {
+                save();
+                emit changed();
+            }
+            scanning_.store(false);
+        },
+        Qt::DirectConnection);   // runs on the worker: the window's thread is busy waiting for this
     worker->start();
 }
 

@@ -5,6 +5,8 @@
 #include <QObject>
 #include <QString>
 
+#include <atomic>
+
 // Finished downloads, remembered between runs in a small JSON file.
 class Library : public QObject
 {
@@ -23,6 +25,7 @@ public:
     void add(const Entry &entry);
     void remove(int index);
     void forgetMissing();   // drops entries whose file was moved or deleted
+    bool scanning() const { return scanning_; }   // true while the missing-file scan is in
 
 signals:
     void changed();
@@ -33,4 +36,6 @@ private:
 
     QString file_;
     QList<Entry> entries_;
+    std::atomic<bool> scanning_ = false;   // a missing-file scan is in progress
+    int scanRun_ = 0;   // overlapping scans: only the newest gets the say
 };
