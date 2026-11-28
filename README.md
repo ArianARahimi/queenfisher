@@ -127,6 +127,7 @@ needs a VirusTotal API key in the repository secret `VT_API_KEY`.
 - The tray icon has been tried on KDE and Windows 11 (where it starts in the hidden icons, under the ^). GNOME shows tray icons only with an extension; without one, minimizing works as usual.
 - AVI is re-encoded so old players can open it, which is slow for long videos. GIF is offered only for videos up to a minute, and even those make big files.
 - Skip sponsors only works on YouTube, and only for segments the SponsorBlock community has marked.
+- Queenfisher's own folders are made private (0700) on Linux and macOS. There is a brief moment after creating a folder where it is still readable by other users on the same machine, before it is locked down; a program running as you could use that moment.
 
 ## Credits
 
