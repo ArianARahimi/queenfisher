@@ -20,7 +20,12 @@ struct Packet
     int tag = 0;
     QByteArray body;
 };
-struct Key { QByteArray n, e, fingerprint; };   // fingerprint as 20 raw bytes
+struct Key
+{
+    QByteArray n, e, fingerprint;   // fingerprint as 20 raw bytes
+    quint8 flags = 0;               // subkey flags (0 for primary key)
+    qint64 expires = 0;             // subkey expiration in seconds (0 = never, 0 for primary)
+};
 
 // Reads the body of an ASCII-armoured block; binary input is returned unchanged.
 QByteArray dearmor(const QByteArray &in)
@@ -102,12 +107,20 @@ bool readMpi(const QByteArray &b, qsizetype &at, QByteArray &out)
 bool readKey(const Packet &p, Key &key)
 {
     const QByteArray &b = p.body;
-    if ((p.tag != 6 && p.tag != 14) || b.size() < 6 || quint8(b[0]) != 4)
+    if ((p.tag != 6 && p.tag != 14) || b.size() < 8 || quint8(b[0]) != 4)
         return false;
     const int algo = quint8(b[5]);
     if (algo != 1 && algo != 3)   // RSA, RSA sign-only
         return false;
     qsizetype at = 6;
+    if (p.tag == 14) {
+        // Subkey: key length (2), flags (1), expiration (2), key ID (8) before the MPIs.
+        if (b.size() < 19)
+            return false;
+        key.flags = quint8(b[8]);
+        key.expires = quint16(quint8(b[9]) << 8 | b[10]);
+        at = 19;
+    }
     if (!readMpi(b, at, key.n) || !readMpi(b, at, key.e))
         return false;
     // v4 fingerprint: SHA-1 over 0x99, 2-byte length, key material.
@@ -198,12 +211,23 @@ Result verifyDetached(const QByteArray &data, const QByteArray &signature, const
         return {false, "The built-in signing key couldn't be read"};
     QList<Key> keys;
     bool pinned = false;
+    const qint64 nowSecs = QDateTime::currentSecsSinceEpoch();
     for (const Packet &p : keyPackets) {
         Key k;
         if (!readKey(p, k))
             continue;
-        if (p.tag == 6 && k.fingerprint.toHex().compare(fingerprint.toLatin1(), Qt::CaseInsensitive) == 0)
-            pinned = true;
+        if (p.tag == 6) {
+            if (k.fingerprint.toHex().compare(fingerprint.toLatin1(), Qt::CaseInsensitive) == 0)
+                pinned = true;
+            keys.append(k);
+            continue;
+        }
+        if (k.flags & 0x40)
+            continue;   // subkey is revoked
+        if ((k.flags & 0x0f) == 0)
+            continue;   // subkey has no usable purpose
+        if (k.expires > 0 && nowSecs >= k.expires)
+            continue;   // subkey has expired
         keys.append(k);
     }
     if (!pinned)
