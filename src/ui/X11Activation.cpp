@@ -1,6 +1,7 @@
 #include "X11Activation.h"
 
 #include <QGuiApplication>
+#include <QHash>
 #include <QWindow>
 
 #include <xcb/xcb.h>
@@ -13,11 +14,17 @@
 namespace {
 template <typename T> using Reply = std::unique_ptr<T, decltype(&std::free)>;
 
+// Asked once each: an atom never changes while the X connection lasts.
 xcb_atom_t atom(xcb_connection_t *c, const char *name)
 {
-    const Reply<xcb_intern_atom_reply_t> reply(
-        xcb_intern_atom_reply(c, xcb_intern_atom(c, 0, std::strlen(name), name), nullptr), &std::free);
-    return reply ? reply->atom : xcb_atom_t{XCB_ATOM_NONE};
+    static QHash<QByteArray, xcb_atom_t> known;
+    xcb_atom_t &a = known[name];
+    if (a == XCB_ATOM_NONE) {
+        const Reply<xcb_intern_atom_reply_t> reply(
+            xcb_intern_atom_reply(c, xcb_intern_atom(c, 0, std::strlen(name), name), nullptr), &std::free);
+        a = reply ? reply->atom : xcb_atom_t{XCB_ATOM_NONE};
+    }
+    return a;
 }
 
 // "..._TIME12345" is the X server time of the click that launched it; 0 when there's none.
