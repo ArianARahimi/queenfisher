@@ -30,7 +30,11 @@ QString stemOf(const QString &path)
 }
 
 // A JSON string as yt-dlp prints it with the j conversion; empty if it isn't one.
-QString jsonText(const QString &quoted) { return QJsonDocument::fromJson(("[" + quoted + "]").toUtf8()).array().at(0).toString(); }
+QString jsonText(const QString &quoted)
+{
+    const auto a = QJsonDocument::fromJson(("[" + quoted + "]").toUtf8()).array();
+    return a.isEmpty() ? QString() : a.at(0).toString();
+}
 
 bool sameFolder(const QString &path, const QString &folder)
 {
