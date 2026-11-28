@@ -153,9 +153,10 @@ DownloadPage::DownloadPage(YtDlpEngine *engine, Library *library, Ffmpeg *ffmpeg
         return box.clickedButton() == replace;
     };
     askSignIn = [this](const QString &site) {
-        QMessageBox box(QMessageBox::Question, "Browser sign-in", site + " wants a sign-in.", QMessageBox::NoButton, window());
+        const QString shown = QString::fromUtf8(QUrl::toAce(site));   // IDN shown in punycode, not the attacker's spelling
+        QMessageBox box(QMessageBox::Question, "Browser sign-in", shown + " wants a sign-in.", QMessageBox::NoButton, window());
         box.setTextFormat(Qt::PlainText);
-        box.setInformativeText("Use your default browser's sign-in for " + site
+        box.setInformativeText("Use your default browser's sign-in for " + shown
                                + "? Queenfisher remembers this; turning browser sign-in off in Settings forgets it.");
         QPushButton *allow = box.addButton("Use for This Site", QMessageBox::AcceptRole);
         box.setDefaultButton(box.addButton("Not Now", QMessageBox::RejectRole));   // Enter and Esc say no
