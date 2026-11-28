@@ -454,28 +454,14 @@ void DownloadJob::checkOutputs()
 
 void DownloadJob::outputsChecked(const QStringList &files, const QStringList &problems)
 {
-    const qsizetype checked = problems.size();
     if (cancelled_) {   // Stop was pressed while checking
-        for (qsizetype i = checked; i < files.size(); ++i)
-            if (QFile::remove(files[i]))
-                emit logLine("Deleted " + QFileInfo(files[i]).fileName());
         discardPartial();
         emit finished(false, "Stopped");
         return;
     }
-    // The check stopped early (cancel between files): the unchecked files were part of this
-    // download, so they're cleaned up too.
     QString first;
     int bad = 0;
-    for (qsizetype i = 0; i < files.size(); ++i) {
-        if (i >= checked) {
-            const QFileInfo f(files[i]);
-            if (QFile::remove(files[i]))
-                emit logLine("Deleted " + f.fileName());
-            else
-                emit logLine("Couldn't delete " + f.fileName());
-            continue;
-        }
+    for (qsizetype i = 0; i < problems.size(); ++i) {
         if (problems[i].isEmpty())
             continue;
         ++bad;
