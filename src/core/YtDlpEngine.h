@@ -48,7 +48,7 @@ public:
     static bool isRolledBack(const QString &tag, const QString &skip);       // skip it or older
     static bool isOlderSignature(qint64 created, qint64 inUse);              // signed before the copy in use
     static QString fileHash(const QString &file);                            // SHA-256 hex, empty if unreadable
-    bool saveStamp() const; // writes the stamp file, 0600 on Unix
+    void saveStamp() const; // writes the stamp file, 0600 on Unix
 
 private:
     enum Asked { Auto, Update, Switch };   // Update skips nothing; Switch may also go back a version

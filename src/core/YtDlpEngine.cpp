@@ -469,22 +469,21 @@ void YtDlpEngine::loadStamp()
     }
 }
 
-bool YtDlpEngine::saveStamp() const
+void YtDlpEngine::saveStamp() const
 {
     QJsonArray known;
     for (const auto &[hash, version] : stamp_.known)
         known.append(QJsonObject{{"sha256", hash}, {"version", version}});
     QFile f(managedPath() + ".json");
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
-        return false;
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate, QFile::ReadOwner | QFile::WriteOwner))
+        return;
     f.write(QJsonDocument(
         QJsonObject{{"version", stamp_.version}, {"channel", channelName(stamp_.channel)}, {"checked", double(stamp_.checked)},
             {"known", known}, {"skip", stamp_.skip}, {"signed", double(stamp_.signedAt)}})
             .toJson());
 #ifdef Q_OS_WIN
-    return true;
 #else
-    return QFile::setPermissions(managedPath() + ".json", QFile::ReadOwner | QFile::WriteOwner);
+    QFile::setPermissions(managedPath() + ".json", QFile::ReadOwner | QFile::WriteOwner);
 #endif
 }
 #pragma endregion

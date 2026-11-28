@@ -190,7 +190,7 @@ bool FetchedTool::install(const QString &zip, const QString &expectedSha256, con
             return fail("The " + name_ + " download doesn't work: " + program);
     }
     QFile stamp(fresh + "/" + stampName);
-    if (!stamp.open(QIODevice::WriteOnly) || stamp.write(stamped) != stamped.size())
+    if (!stamp.open(QIODevice::WriteOnly, QFile::ReadOwner | QFile::WriteOwner) || stamp.write(stamped) != stamped.size())
         return fail("Couldn't save " + name_);
     stamp.close();
     // The old copy goes only now that the new one works; it may be in use, so it's moved
