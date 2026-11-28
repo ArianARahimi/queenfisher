@@ -48,6 +48,14 @@ target_compile_options(queenfisher PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall 
 # GCC learned #pragma region in 13; the Linux build uses Ubuntu 22.04's GCC 11.
 target_compile_options(queenfisher PRIVATE
     $<$<AND:$<CXX_COMPILER_ID:GNU>,$<VERSION_LESS:$<CXX_COMPILER_VERSION>,13>>:-Wno-unknown-pragmas>)
+# Hardening: stack protector, FORTIFY (optimised builds only) and BIND_NOW.
+target_compile_options(queenfisher PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-fstack-protector-strong>)
+if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT CMAKE_BUILD_TYPE STREQUAL "")
+    target_compile_options(queenfisher PRIVATE -D_FORTIFY_SOURCE=3)
+endif()
+if(UNIX AND NOT APPLE)
+    target_link_options(queenfisher PRIVATE -Wl,-z,now)
+endif()
 target_link_libraries(queenfisher PRIVATE Qt6::Widgets Qt6::Network OpenSSL::Crypto)
 # yt-dlp's signing key (fingerprint AC0CBBE6848D6A873464AF4E57CF65933B5A7581), same as yt-dlp's public.key.
 qt_add_resources(queenfisher keys PREFIX "/" BASE resources FILES resources/ytdlp-public.key)
