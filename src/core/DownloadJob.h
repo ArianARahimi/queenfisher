@@ -68,6 +68,7 @@ private:
     QStringList created_;      // every file yt-dlp named during this download, in our folders only
     QStringList outputs_;      // finished files yt-dlp reported, in the download folder only
     QThread *gate_ = nullptr;   // checking outputs_
+    std::atomic<bool> gateCancelled_ = false;   // cancel() sets it; the loop checks between files
     QSet<QString> finishedStems_;   // playlist videos already done: never cleaned up
     QDateTime startedAt_;
     QStringList problems_;   // ERROR and WARNING lines of the current attempt

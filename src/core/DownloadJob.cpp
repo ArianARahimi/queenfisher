@@ -89,6 +89,7 @@ DownloadJob::DownloadJob(Options options, Engine *engine, QObject *parent)
 DownloadJob::~DownloadJob()
 {
     if (gate_) {   // removed while its files were being checked
+        gateCancelled_.store(true);   // stop between files; the current probe still finishes
         gate_->wait();
         delete gate_;
     }
@@ -115,6 +116,7 @@ void DownloadJob::start()
     lastLine_.clear();
     file_.clear();
     outputs_.clear();
+    gateCancelled_.store(false);
     if (!startedAt_.isValid())
         startedAt_ = QDateTime::currentDateTime().addSecs(-2);   // a little slack for coarse file times
     tracker_.reset();
@@ -131,8 +133,10 @@ void DownloadJob::cancel()
     if (cancelled_)
         return;
     cancelled_ = true;
-    if (gate_)
-        return;   // the check finishes first, then cleans up
+    if (gate_) {
+        gateCancelled_.store(true);   // the loop checks between files and stops
+        return;
+    }
     if (process_.state() == QProcess::NotRunning) {   // between attempts, e.g. while yt-dlp updates
         discardPartial();
         emit finished(false, "Stopped");
@@ -432,9 +436,12 @@ void DownloadJob::checkOutputs()
     }
     const QStringList files = outputs_;
     auto problems = std::make_shared<QStringList>();
-    gate_ = QThread::create([files, problems, ffprobe, format = options_.format] {
-        for (const QString &file : files)
+    gate_ = QThread::create([this, files, problems, ffprobe, format = options_.format] {
+        for (const QString &file : files) {
+            if (gateCancelled_.load())
+                break;
             problems->append(OutputGate::problem(file, format, ffprobe));
+        }
     });
     connect(gate_, &QThread::finished, this, [this, files, problems] {
         gate_->deleteLater();
@@ -447,14 +454,28 @@ void DownloadJob::checkOutputs()
 
 void DownloadJob::outputsChecked(const QStringList &files, const QStringList &problems)
 {
+    const qsizetype checked = problems.size();
     if (cancelled_) {   // Stop was pressed while checking
+        for (qsizetype i = checked; i < files.size(); ++i)
+            if (QFile::remove(files[i]))
+                emit logLine("Deleted " + QFileInfo(files[i]).fileName());
         discardPartial();
         emit finished(false, "Stopped");
         return;
     }
+    // The check stopped early (cancel between files): the unchecked files were part of this
+    // download, so they're cleaned up too.
     QString first;
     int bad = 0;
     for (qsizetype i = 0; i < files.size(); ++i) {
+        if (i >= checked) {
+            const QFileInfo f(files[i]);
+            if (QFile::remove(files[i]))
+                emit logLine("Deleted " + f.fileName());
+            else
+                emit logLine("Couldn't delete " + f.fileName());
+            continue;
+        }
         if (problems[i].isEmpty())
             continue;
         ++bad;
