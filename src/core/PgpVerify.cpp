@@ -200,16 +200,14 @@ Result verifyDetached(const QByteArray &data, const QByteArray &signature, const
     if (!packets(dearmor(keyData), keyPackets))
         return {false, "The built-in signing key couldn't be read"};
     QList<Key> keys;
-    bool pinned = false;
     for (const Packet &p : keyPackets) {
         Key k;
         if (!readKey(p, k))
             continue;
         if (k.fingerprint.toHex().compare(fingerprint.toLatin1(), Qt::CaseInsensitive) == 0)
-            pinned = true;
-        keys.append(k);
+            keys.append(k);
     }
-    if (!pinned)
+    if (keys.isEmpty())
         return {false, "The built-in signing key isn't the pinned one"};
 
     // The signature packet.
