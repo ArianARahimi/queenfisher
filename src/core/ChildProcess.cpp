@@ -1,5 +1,6 @@
 #include "ChildProcess.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QProcess>
 
@@ -29,7 +30,10 @@ void stop(QProcess &p, bool hard)
 #else
     // Windows has no signals for console programs; taskkill /T ends the process and its children.
     Q_UNUSED(hard);
-    QProcess::execute(taskkill(), {"/T", "/F", "/PID", QString::number(pid)});
+    auto *q = new QProcess;
+    q->setParent(QCoreApplication::instance());
+    connect(q, &QProcess::finished, q, &QObject::deleteLater);
+    q->start(taskkill(), {"/T", "/F", "/PID", QString::number(pid)});
 #endif
 }
 
