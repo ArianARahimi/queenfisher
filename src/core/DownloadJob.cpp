@@ -492,6 +492,9 @@ void DownloadJob::outputsChecked(const QStringList &files, const QStringList &pr
         else
             emit logLine("Couldn't delete " + f.fileName() + ": " + problems[i]);
     }
+    // Past the gate's 5-minute budget the rest were never probed: say so, so nothing passes silently.
+    for (qsizetype i = problems.size(); i < files.size(); ++i)
+        emit logLine("Not checked (took too long): " + QFileInfo(files[i]).fileName());
     if (bad == 0)
         emit finished(true, "Done");
     else if (files.size() == 1)
