@@ -66,6 +66,7 @@ private:
     void run(Channel channel, bool force, const Done &done, Asked asked = Auto);
     void offerNightly(const Done &done, const QString &message);
     void recognize();   // the file in place changed: adopt it if it's a known copy, else refuse it
+    void recognizeWithHash(const QString &hash);   // the hash is in: do the rest on the window's thread
     void remember(const QString &hash, const QString &version);
     void install(Channel channel, const QString &tag, bool sameChannel);
     void finish(bool changed, const QString &message);

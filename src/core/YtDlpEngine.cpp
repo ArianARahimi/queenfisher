@@ -13,7 +13,10 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSysInfo>
+#include <QThread>
 #include <QTimer>
+
+#include <memory>
 
 namespace {
 
@@ -70,7 +73,20 @@ void YtDlpEngine::recognize()
     const QString file = managedPath();
     if (QFile::exists(file) && !watcher_.files().contains(file))
         watcher_.addPath(file);   // a copy over it changes the file, not the folder
-    const QString hash = QFile::exists(file) ? fileHash(file) : QString();
+    // The binary is about 35 MB: hash it off the window's thread.
+    auto hash = std::make_shared<QString>();
+    auto *worker = QThread::create([file, hash] {
+        *hash = QFile::exists(file) ? fileHash(file) : QString();
+    });
+    connect(worker, &QThread::finished, this, [this, worker, hash] {
+        delete worker;
+        recognizeWithHash(*hash);
+    });
+    worker->start();
+}
+
+void YtDlpEngine::recognizeWithHash(const QString &hash)
+{
     const auto known = std::find_if(stamp_.known.cbegin(), stamp_.known.cend(), [&](const auto &k) { return k.first == hash; });
     const bool wasTrusted = std::exchange(trusted_, !hash.isEmpty() && known != stamp_.known.cend());
     if (!trusted_) {
@@ -80,6 +96,7 @@ void YtDlpEngine::recognize()
             emit readyChanged();
         return;
     }
+    const QString file = managedPath();
     QString version = known->second;
     if (version.isEmpty()) {   // kept from before versions were noted: ask it
         QProcess p;
