@@ -25,6 +25,8 @@
 
 Finished downloads stay in the **Library** tab, where you can search them, open them or show them in their folder.
 
+`queenfisher --version` (or `-v`) prints the version without opening a window.
+
 ## Features
 
 - YouTube previews appear almost at once; other sites take a few seconds.

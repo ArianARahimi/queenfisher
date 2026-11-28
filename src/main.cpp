@@ -11,7 +11,32 @@
 #include <QStandardPaths>
 #include <QStringList>
 
+#include <cstdio>
+#include <cstring>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 namespace {
+
+// "--version" or "-v": print it and quit, before any window system is needed (works over SSH).
+bool printVersion(int argc, char *argv[])
+{
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--version") != 0 && std::strcmp(argv[i], "-v") != 0)
+            continue;
+#ifdef Q_OS_WIN
+        // A window program has no console: use the one it was started from, unless output is redirected.
+        const HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+        if ((out == nullptr || out == INVALID_HANDLE_VALUE) && AttachConsole(ATTACH_PARENT_PROCESS))
+            std::freopen("CONOUT$", "w", stdout);
+#endif
+        std::puts("Queenfisher " QUEENFISHER_VERSION);
+        return true;
+    }
+    return false;
+}
 
 // Apps opened from the Dock or Finder get only /usr/bin:/bin:/usr/sbin:/sbin, so ffmpeg from
 // Homebrew (/opt/homebrew/bin, /usr/local/bin on Intel) or MacPorts would never be found, by
@@ -40,6 +65,8 @@ void keepFoldersPrivate()
 
 int main(int argc, char *argv[])
 {
+    if (printVersion(argc, argv))
+        return 0;
     addPackageManagerPaths();
     const LaunchTokens tokens = LaunchTokens::fromEnvironment();
     QApplication app(argc, argv);

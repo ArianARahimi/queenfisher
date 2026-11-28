@@ -1,5 +1,9 @@
 ## What's new
 
+### New
+
+- `queenfisher --version` (or `-v`) prints the version without opening a window, also from a Windows terminal.
+
 ### Faster
 
 - Starting Queenfisher no longer waits for yt-dlp's checksum or for the Library's files to be checked. Both run in the background.
