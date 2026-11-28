@@ -24,7 +24,7 @@ public:
     void ensure();              // fetch if wanted and missing or old; call when idle
 
     // The part that doesn't need the network, public for tests: checks the zip's SHA-256,
-    // unpacks it with `unzipper` (bsdtar, tar, unzip or python3) and keeps only what's needed.
+    // unpacks it with `unzipper` (tar on Windows and macOS; python3, bsdtar or unzip on Linux) and keeps only what's needed.
     bool install(const QString &zip, const QString &expectedSha256, const QString &unzipper, QString *why);
     bool installed(const QString &sha256) const;   // the copy in place came from this zip
     bool intact() const;   // every file in place is one install() checked, and nothing else is there

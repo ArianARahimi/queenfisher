@@ -96,7 +96,7 @@ QString FetchedTool::unzipper()
 #elif defined(Q_OS_MACOS)
     return "/usr/bin/tar";   // bsdtar
 #else
-    for (const char *program : {"bsdtar", "unzip", "python3"})
+    for (const char *program : {"python3", "bsdtar", "unzip"})   // python3's zipfile first: the same on every distro
         if (const QString found = QStandardPaths::findExecutable(program); !found.isEmpty())
             return found;
     return {};
