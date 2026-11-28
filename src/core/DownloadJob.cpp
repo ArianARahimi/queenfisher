@@ -440,7 +440,7 @@ void DownloadJob::checkOutputs()
         for (const QString &file : files) {
             if (gateCancelled_.load())
                 break;
-            problems->append(OutputGate::problem(file, format, ffprobe));
+            problems->append(OutputGate::problem(file, format, ffprobe, gateCancelled_));
         }
     });
     connect(gate_, &QThread::finished, this, [this, files, problems] {

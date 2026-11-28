@@ -51,12 +51,27 @@ struct Probe
     QStringList video, audio;   // codec names; cover pictures aren't video
 };
 
-Probe probe(const QString &file, const QString &ffprobe)
+Probe probe(const QString &file, const QString &ffprobe, const std::atomic<bool> &stop)
 {
     QProcess p;
     p.start(ffprobe, {"-v", "error", "-of", "json", "-show_entries",
                          "format=format_name:stream=codec_type,codec_name:stream_disposition=attached_pic", file});
-    if (!p.waitForFinished(60000) || p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0)
+    const int timeout = 60000;
+    int elapsed = 0;
+    while (!p.waitForFinished(100)) {
+        if (stop) {
+            p.kill();
+            p.waitForFinished(1000);
+            return {};
+        }
+        elapsed += 100;
+        if (elapsed >= timeout) {
+            p.kill();
+            p.waitForFinished(1000);
+            return {};
+        }
+    }
+    if (p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0)
         return {};
     const QJsonObject o = QJsonDocument::fromJson(p.readAllStandardOutput()).object();
     Probe r;
@@ -98,11 +113,11 @@ QString describe(const QString &file, const Probe &p)
 
 namespace OutputGate {
 
-QString problem(const QString &file, Options::Format format, const QString &ffprobe)
+QString problem(const QString &file, Options::Format format, const QString &ffprobe, const std::atomic<bool> &stop)
 {
     const Rule rule = ruleFor(format);
     const QString wanted = "not " + Options::name(format);
-    const Probe p = probe(file, ffprobe);
+    const Probe p = probe(file, ffprobe, stop);
     if (!p.read)
         return "a file ffprobe can't read, " + wanted;
     const bool extOk = rule.ext.contains(QFileInfo(file).suffix(), Qt::CaseInsensitive);
