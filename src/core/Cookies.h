@@ -32,6 +32,10 @@ QString newestFirefoxProfile(const QString &profilesDir);
 // hosts as their full site (youtu.be is youtube.com).
 QString siteOf(const QString &url);
 
+// The site name for display in the sign-in dialog: punycode when the host is an IDN, the
+// original in brackets so legitimate non-ASCII domains stay readable. Empty input, empty output.
+QString shownHost(const QString &site);
+
 // Lines of a cookies.txt (Netscape format) for this site, its subdomains and the domains above
 // it (youtube.com's for music.youtube.com); nothing for other sites.
 QByteArray cookiesForSite(const QByteArray &cookiesTxt, const QString &site);

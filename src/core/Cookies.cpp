@@ -174,6 +174,18 @@ QString siteOf(const QString &url)
     return shortHosts.value(host, host);
 }
 
+QString shownHost(const QString &site)
+{
+    if (site.isEmpty())
+        return {};
+    const QString ace = QString::fromUtf8(QUrl::toAce(site));
+    if (ace.isEmpty())
+        return site;   // toAce can't convert it; show the original
+    if (ace == site)
+        return site;   // already ASCII
+    return ace + " (" + site + ")";
+}
+
 QByteArray cookiesForSite(const QByteArray &cookiesTxt, const QString &site)
 {
     const QString wanted = site.toLower();

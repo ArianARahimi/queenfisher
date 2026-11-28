@@ -49,6 +49,7 @@ void AppSettings::setBrowserSignIn(bool on)
 }
 
 QString AppSettings::siteOf(const QString &url) { return ::siteOf(url); }
+QString AppSettings::shownHost(const QString &site) { return ::shownHost(site); }
 
 // A site allowed covers its subdomains too: youtube.com covers m.youtube.com.
 bool AppSettings::signInAllowed(const QString &url) const
