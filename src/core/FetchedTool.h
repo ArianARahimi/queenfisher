@@ -48,6 +48,7 @@ protected:
     virtual bool keep(const QFileInfo &f) const = 0;  // files from the zip worth keeping
     virtual QStringList programs() const = 0;         // must be there and run
     virtual QString versionFlag() const = 0;          // "-version" or "--version"
+    virtual QString versionPrefix() const = 0;        // expected substring in the version output
 
 private:
     void download(const Source &s);
