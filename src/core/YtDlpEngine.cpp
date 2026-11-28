@@ -66,7 +66,13 @@ QString YtDlpEngine::managedPath() const
 }
 
 // Only a copy Queenfisher signature-checked itself: one found on the computer is never run.
-QString YtDlpEngine::path() const { return trusted_ && QFile::exists(managedPath()) ? managedPath() : QString(); }
+// The first hash is still running: the trust state isn't known yet, so wait for it.
+QString YtDlpEngine::path() const
+{
+    while (recognizing_)
+        QThread::usleep(1000);
+    return trusted_ && QFile::exists(managedPath()) ? managedPath() : QString();
+}
 
 void YtDlpEngine::recognize()
 {
@@ -78,10 +84,17 @@ void YtDlpEngine::recognize()
     auto *worker = QThread::create([file, hash] {
         *hash = QFile::exists(file) ? fileHash(file) : QString();
     });
-    connect(worker, &QThread::finished, this, [this, worker, hash] {
-        delete worker;
-        recognizeWithHash(*hash);
-    });
+    const int n = ++hashRun_;
+    recognizing_.store(true);
+    connect(worker, &QThread::finished, worker, [worker] { QMetaObject::invokeMethod(worker, "deleteLater", Qt::UniqueConnection); });
+    connect(
+        worker, &QThread::finished, this,
+        [this, n, hash] {
+            if (n != hashRun_)
+                return;   // a newer hash got the say
+            recognizeWithHash(*hash);
+        },
+        Qt::DirectConnection);   // runs on the worker: path() is busy spinning for this
     worker->start();
 }
 
@@ -89,31 +102,29 @@ void YtDlpEngine::recognizeWithHash(const QString &hash)
 {
     const auto known = std::find_if(stamp_.known.cbegin(), stamp_.known.cend(), [&](const auto &k) { return k.first == hash; });
     const bool wasTrusted = std::exchange(trusted_, !hash.isEmpty() && known != stamp_.known.cend());
-    if (!trusted_) {
-        if (!hash.isEmpty() && wasTrusted)
-            emit logLine("The yt-dlp in Queenfisher's folder isn't a copy it checked, so it won't be used");
-        if (wasTrusted)
-            emit readyChanged();
-        return;
+    if (trusted_) {
+        const QString file = managedPath();
+        QString version = known->second;
+        if (version.isEmpty()) {   // kept from before versions were noted: ask it
+            QProcess p;
+            p.start(file, {"--version"});
+            version = p.waitForFinished(30000) ? QString::fromUtf8(p.readAllStandardOutput()).trimmed() : QString();
+            remember(hash, version);
+        }
+        if (version != stamp_.version && !version.isEmpty()) {
+            // Put back by hand: the version it replaced isn't brought back by the next automatic check.
+            if (!stamp_.version.isEmpty() && compareVersions(version, stamp_.version) < 0)
+                stamp_.skip = stamp_.version;
+            emit logLine("Using yt-dlp " + version + ", the copy now in Queenfisher's folder");
+            stamp_.version = version;
+            stamp_.channel = version.count('.') > 2 ? Nightly : Stable;   // nightlies carry a time too
+            saveStamp();
+        }
+    } else if (!hash.isEmpty() && wasTrusted) {
+        emit logLine("The yt-dlp in Queenfisher's folder isn't a copy it checked, so it won't be used");
     }
-    const QString file = managedPath();
-    QString version = known->second;
-    if (version.isEmpty()) {   // kept from before versions were noted: ask it
-        QProcess p;
-        p.start(file, {"--version"});
-        version = p.waitForFinished(30000) ? QString::fromUtf8(p.readAllStandardOutput()).trimmed() : QString();
-        remember(hash, version);
-    }
-    if (version != stamp_.version && !version.isEmpty()) {
-        // Put back by hand: the version it replaced isn't brought back by the next automatic check.
-        if (!stamp_.version.isEmpty() && compareVersions(version, stamp_.version) < 0)
-            stamp_.skip = stamp_.version;
-        emit logLine("Using yt-dlp " + version + ", the copy now in Queenfisher's folder");
-        stamp_.version = version;
-        stamp_.channel = version.count('.') > 2 ? Nightly : Stable;   // nightlies carry a time too
-        saveStamp();
-    }
-    emit readyChanged();
+    recognizing_.store(false);
+    emit readyChanged();   // the trust state is settled: waiting work goes on
 }
 
 void YtDlpEngine::remember(const QString &hash, const QString &version)

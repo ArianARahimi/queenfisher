@@ -9,6 +9,8 @@
 #include <QPair>
 #include <QTimer>
 
+#include <atomic>
+
 class QNetworkReply;
 
 // Queenfisher's own copy of yt-dlp, fetched from yt-dlp's GitHub releases.
@@ -28,7 +30,7 @@ public:
 
     QString path() const override;
     QString version() const override;
-    bool busy() const override { return busy_; }
+    bool busy() const override { return busy_ || recognizing_; }   // recognizing: the first hash is in
     void repair(Done done) override;
 
     void checkDaily();   // installs on first run, otherwise updates at most once a day; call when idle
@@ -80,6 +82,8 @@ private:
     QString dir_;
     Stamp stamp_;
     bool trusted_ = false;   // the file in place is a known copy
+    std::atomic<bool> recognizing_ = false; // the first hash is still running
+    int hashRun_ = 0; // overlapping hashes: only the newest gets the say
     QFileSystemWatcher watcher_;
     QTimer settle_;          // waits for a copy by hand to finish before looking at it
     bool busy_ = false;
