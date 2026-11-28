@@ -70,6 +70,9 @@ DownloadJob::DownloadJob(Options options, Engine *engine, QObject *parent)
         for (auto channel : {QProcess::StandardOutput, QProcess::StandardError})
             if (partial_[channel].size() > offset_[channel])
                 handleLine(QString::fromUtf8(partial_[channel].mid(offset_[channel])));
+        partial_[0].clear();   // the attempt is over: a retry starts from clean output
+        partial_[1].clear();
+        offset_[0] = offset_[1] = 0;
         if (cancelled_) {
             discardPartial();
             emit finished(false, "Stopped");
@@ -125,6 +128,8 @@ void DownloadJob::start()
     speed_ = eta_ = -1;
     sidecar_ = skipped_ = downloaded_ = false;
     offset_[0] = offset_[1] = 0;
+    partial_[0].clear();   // the last attempt's output is stale: don't re-read it on a retry
+    partial_[1].clear();
     const QStringList args = ytDlpArgs(options_);
     emit logLine(QString("> yt-dlp %1  [%2]").arg(args.join(' '), engine_->version()));
     process_.start(program, args);
