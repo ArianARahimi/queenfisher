@@ -42,18 +42,11 @@ bool privateAddress(const QHostAddress &address)
         if (address.isInSubnet(net.first, net.prefix) || (ok && v4.isInSubnet(net.first, net.prefix)))
             return true;
     if (address.isInSubnet(QHostAddress("64:ff9b::"), 96)) {
-        const QString str = address.toString();   // 64:ff9b::c0a8:101 (hex hextets)
-        const int pos = str.indexOf("::");
-        if (pos > 0) {
-            const auto parts = str.mid(pos + 2).split(':');
-            if (parts.size() == 2) {   // last two hextets = last four bytes
-                const quint32 v4 = (quint32(parts[0].toULong(nullptr, 16)) << 16) | quint32(parts[1].toULong(nullptr, 16));
-                const QHostAddress v4Addr(v4);
-                for (const auto &net : privateNets)
-                    if (v4Addr.isInSubnet(net.first, net.prefix))
-                        return true;
-            }
-        }
+        const Q_IPV6ADDR b = address.toIPv6Address();
+        const QHostAddress v4(quint32(b[12]) << 24 | quint32(b[13]) << 16 | quint32(b[14]) << 8 | b[15]);
+        for (const auto &net : privateNets)
+            if (v4.isInSubnet(net.first, net.prefix))
+                return true;
     }
     return false;
 }
