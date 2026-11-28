@@ -172,6 +172,9 @@ bool FetchedTool::install(const QString &zip, const QString &expectedSha256, con
     p.start(unzipper, args);
     if (!p.waitForFinished(300000) || p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0)
         return fail("Couldn't unpack " + name_);
+    // The zip was hashed before the unpack read it: a swap in between shows up here.
+    if (fileHash(zip) != expectedSha256.toLatin1())
+        return fail("The " + name_ + " download changed while it was being unpacked");
 
     QDir(fresh).removeRecursively();
     QDir().mkpath(fresh);
