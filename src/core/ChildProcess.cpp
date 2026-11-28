@@ -32,7 +32,8 @@ void stop(QProcess &p, bool hard)
     Q_UNUSED(hard);
     auto *q = new QProcess;
     q->setParent(QCoreApplication::instance());
-    connect(q, &QProcess::finished, q, &QObject::deleteLater);
+    QObject::connect(q, &QProcess::finished, q, &QObject::deleteLater);
+    QObject::connect(q, &QProcess::errorOccurred, q, &QObject::deleteLater);
     q->start(taskkill(), {"/T", "/F", "/PID", QString::number(pid)});
 #endif
 }
