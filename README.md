@@ -129,7 +129,7 @@ needs a VirusTotal API key in the repository secret `VT_API_KEY`.
 - Skip sponsors only works on YouTube, and only for segments the SponsorBlock community has marked.
 - A program running as you could still swap the Deno or ffmpeg download while it is being unpacked, or replace the installed copies afterwards. Queenfisher checks the download's checksum again after unpacking, which catches the first kind.
 - When a site needs your browser's sign-in, Queenfisher copies that site's cookies to a file and keeps it for the download. On Windows, and on Linux when it runs as root, that file holds every site's cookies, and a program running as you could read it during the download.
-- On Linux, a second Queenfisher checks for one that is already running through a socket file. A program running as you could get in the way of that, and if the socket can't be set up at all, two Queenfisher windows can run at the same time.
+- On Linux, a second Queenfisher looks for one already running through a socket file, and only trusts a socket that belongs to you. If the socket can't be set up at all, two Queenfisher windows can run at the same time.
 
 ## Credits
 

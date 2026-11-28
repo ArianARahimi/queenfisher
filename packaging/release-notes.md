@@ -1,16 +1,25 @@
 ## What's new
 
-### New
+### Faster
 
-- On Linux and macOS, the log says when the installed ffmpeg is older than 5.1, the oldest version ffmpeg still fixes. ffmpeg reads files from any site, so updating it is safer.
+- Starting Queenfisher no longer waits for yt-dlp's checksum or for the Library's files to be checked. Both run in the background.
+- Long downloads with a lot of log output no longer slow down as the log grows.
+- Stop during the final format check ends it right away instead of waiting for ffprobe.
 
 ### Fixed
 
-- Opening Queenfisher again brings the open window to the front on Wayland, X11 and Windows. A maximized window stays maximized.
-- If ffmpeg or Deno was being updated when Queenfisher closed or crashed, the previous copy is put back at the next start instead of being fetched again.
+- A download that worked on its second try no longer shows the first try's error again.
+- A broken line from yt-dlp can no longer crash Queenfisher.
+- The final format check gives up after 5 minutes in total and lists any files it didn't get to.
 
 ### Security
 
-- Words a site picks, like its error text or a page name taken from the link, can no longer bring up the sign-in question or start a yt-dlp update. Only yt-dlp's own messages can.
-- Every file on the Releases page carries a signed build attestation. `gh attestation verify <file> --repo ArianARahimi/queenfisher` shows it was built by this repository's GitHub Actions and hasn't changed since.
-- The Mac builds use Ninja from its own release, pinned by SHA-256, instead of Homebrew's latest.
+- yt-dlp's signature is checked only against the pinned key; extra keys or subkeys in the key file are ignored.
+- Video pictures are refused from every address that isn't public on the internet, including multicast, 6to4, Teredo and NAT64 addresses that point at a local network. Redirects are no longer followed for the quick preview.
+- The sign-in question shows a site with a non-Latin name in its plain ASCII form too, so a look-alike name can't pass for a real one.
+- A link to a bare top-level domain no longer receives every cookie for that domain.
+- ffmpeg and Deno must print their own version text, not just start, and their download is checked again after unpacking.
+- Queenfisher's folders are created private (0700), and its record files readable only by you.
+- On Linux, a second launch only talks to a running Queenfisher through a socket that belongs to you.
+- Builds use stack protection, FORTIFY_SOURCE and full RELRO.
+- On Windows, stopping a download no longer freezes the window while taskkill runs.
