@@ -13,6 +13,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <QRandomGenerator>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
@@ -23,7 +24,6 @@
 
 #include <shlwapi.h>
 #else
-#include <QRandomGenerator>
 #include <QSocketNotifier>
 
 #include <cerrno>
@@ -204,14 +204,37 @@ QByteArray cookiesForSite(const QByteArray &cookiesTxt, const QString &site)
 
 namespace {
 QString cookieFolder() { return QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/cookies"; }
+
+QString randomName(const char *prefix, const char *ext)
+{
+    return prefix + QString::number(QRandomGenerator::system()->generate64(), 16) + ext;
+}
+
+// On Linux and macOS the folder's names can't be listed (nor watched, on Linux), only opened by
+// whoever knows them: the random names of the pipe and files stay Queenfisher's. `listable` for
+// clearing out leftovers, which needs to see them.
+bool cookieFolderReady(bool listable = false)
+{
+    const QString dir = cookieFolder();
+#ifdef Q_OS_WIN
+    Q_UNUSED(listable)
+    return makePrivateFolder(dir);
+#else
+    return (QFileInfo::exists(dir) || makePrivateFolder(dir))
+           && ::chmod(QFile::encodeName(dir).constData(), S_IWUSR | S_IXUSR | (listable ? S_IRUSR : 0)) == 0;
+#endif
+}
 }
 
 int removeLeftoverCookies()
 {
+    if (!QFileInfo::exists(cookieFolder()) || !cookieFolderReady(true))
+        return 0;
     QDir dir(cookieFolder());
     int removed = 0;
     for (const QString &name : dir.entryList({"all-*.txt", "all-*.pipe", "site-*.txt"}, QDir::Files | QDir::Hidden | QDir::System))
         removed += dir.remove(name) ? 1 : 0;
+    cookieFolderReady();
     return removed;
 }
 
@@ -238,22 +261,19 @@ void CookieExport::start()
 {
     const QString dir = cookieFolder();
     mine_.setFileTemplate(dir + "/site-XXXXXX.txt");
-    if (!makePrivateFolder(dir) || !(openPipe(dir) || openFile(dir)))
+    if (!cookieFolderReady() || !(openPipe(dir) || openFile(dir)))
         return fail("Couldn't make a private place for the sign-in");
-    process_.start(ytDlp_, {"--ignore-config", "--no-plugin-dirs", "--cookies-from-browser", browser_, "--cookies",
-                               pipe_.isEmpty() ? all_.fileName() : pipe_});
+    process_.start(ytDlp_,
+        {"--ignore-config", "--no-plugin-dirs", "--cookies-from-browser", browser_, "--cookies", pipe_.isEmpty() ? allFile_ : pipe_});
     QTimer::singleShot(60000, this, [this] { ChildProcess::stop(process_, true); });
 }
 
-// Windows, or where a pipe can't be used: a file of this user's that lives only until it's filtered.
+// Windows, or where a pipe can't be used: only a name. yt-dlp makes the file as it exits, after
+// reading the browser, and it's read and deleted right then; nothing is there meanwhile.
 bool CookieExport::openFile(const QString &dir)
 {
-    all_.setFileTemplate(dir + "/all-XXXXXX.txt");
-    // yt-dlp refuses an existing file without the Netscape header and then saves nothing.
-    if (!all_.open() || all_.write("# Netscape HTTP Cookie File\n") < 0)
-        return false;
-    all_.close();
-    return true;
+    allFile_ = dir + "/" + randomName("all-", ".txt");
+    return !QFile::exists(allFile_);
 }
 
 // What yt-dlp saved, every site's; its pipe or file is gone afterwards.
@@ -264,13 +284,12 @@ QByteArray CookieExport::takeAll()
         closeOwnWriter();   // yt-dlp has exited: the rest ends in end of file
         drain();
         all = std::exchange(got_, {});
-    } else if (all_.open()) {
-        all = all_.readAll();
-        all_.close();
+    } else if (QFile file(allFile_); file.open(QIODevice::ReadOnly)) {
+        all = file.readAll();
     }
     closePipe();
-    if (!all_.fileName().isEmpty())
-        all_.remove();
+    if (!allFile_.isEmpty())
+        QFile::remove(allFile_);
     return all;
 }
 
@@ -287,7 +306,7 @@ bool CookieExport::openPipe(const QString &dir)
     if (geteuid() == 0)
         return false;
     for (int tries = 0; tries < 5 && pipe_.isEmpty(); ++tries) {
-        const QString path = dir + "/all-" + QString::number(QRandomGenerator::system()->generate64(), 16) + ".pipe";
+        const QString path = dir + "/" + randomName("all-", ".pipe");
         if (mkfifo(QFile::encodeName(path).constData(), S_IRUSR | S_IWUSR) == 0)
             pipe_ = path;
         else if (errno != EEXIST)
@@ -371,8 +390,8 @@ void CookieExport::filter()
 void CookieExport::fail(const QString &why)
 {
     closePipe();
-    if (!all_.fileName().isEmpty())
-        all_.remove();
+    if (!allFile_.isEmpty())
+        QFile::remove(allFile_);
     emit finished(false, why);
 }
 #pragma endregion

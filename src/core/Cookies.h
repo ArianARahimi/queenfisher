@@ -47,7 +47,8 @@ int removeLeftoverCookies();
 // Copies the default browser's cookies for one site into a file of its own, readable by this
 // user only, so yt-dlp never holds the sign-ins of other sites. On Linux and macOS the browser's
 // full set only passes through a pipe, never a file; on Windows (or where a pipe can't be used)
-// it's a file that lives only until it's filtered. The site's file is deleted with this object.
+// it's a file that exists only from yt-dlp's exit until it's filtered, a moment later. The
+// site's file is deleted with this object.
 class CookieExport : public QObject
 {
     Q_OBJECT
@@ -74,7 +75,8 @@ private:
 
     QString ytDlp_, browser_, site_;
     QProcess process_;
-    QTemporaryFile all_, mine_;   // all_: only where a pipe can't be used (Windows has none in its file system)
+    QTemporaryFile mine_;
+    QString allFile_;   // only where a pipe can't be used (Windows has none in its file system)
     QString pipe_;
     int readEnd_ = -1, ownWriter_ = -1;   // ownWriter_: no end of file before yt-dlp has written
     QSocketNotifier *notifier_ = nullptr;
