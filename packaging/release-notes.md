@@ -3,6 +3,7 @@
 ### New
 
 - `queenfisher --version` (or `-v`) prints the version without opening a window, also from a Windows terminal.
+- AVI, FLAC, ALAC and OGG now show a size estimate too.
 
 ### Faster
 
@@ -13,6 +14,7 @@
 ### Fixed
 
 - A download that worked on its second try no longer shows the first try's error again.
+- On videos with 5.1 sound, "Original audio" now names and sizes the track yt-dlp actually downloads, not a stereo one.
 - A broken line from yt-dlp can no longer crash Queenfisher.
 - The final format check gives up after 5 minutes in total and lists any files it didn't get to.
 

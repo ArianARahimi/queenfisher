@@ -19,7 +19,10 @@ class QUrl;
 // One of the video's streams, as yt-dlp lists them: picture, sound, or both.
 struct Stream
 {
-    int height = 0;      // picture height; 0 for sound only
+    int width = 0, height = 0;   // picture size; 0 for sound only or unknown width
+    double fps = 0;              // 0 if unknown
+    int channels = 0, rate = 0;  // sound channels and Hz; 0 if unknown
+    double quality = 0;          // yt-dlp's own score, ranked first when it picks
     double kbps = 0;     // average bitrate
     qint64 bytes = -1;   // size, exact or estimated; -1 if unknown
     QString ext, vcodec, acodec;

@@ -5,6 +5,7 @@
 #include "ErrorRules.h"
 
 #include <algorithm>
+#include <tuple>
 
 #include <QHostAddress>
 #include <QJsonArray>
@@ -170,7 +171,12 @@ PreviewInfo parsePreview(const QByteArray &json)
     for (const auto &v : o.value("formats").toArray()) {
         const QJsonObject f = v.toObject();
         Stream s;
+        s.width = f.value("width").toInt();
         s.height = f.value("height").toInt();
+        s.fps = f.value("fps").toDouble();
+        s.channels = f.value("audio_channels").toInt();
+        s.rate = f.value("asr").toInt();
+        s.quality = f.value("quality").toDouble();
         s.kbps = f.value("tbr").toDouble();
         s.ext = f.value("ext").toString();
         s.vcodec = f.value("vcodec").toString();
@@ -207,17 +213,14 @@ int soundRank(const QString &codec)
     return 0;
 }
 
-// The sound-only stream yt-dlp takes for "ba": best codec first, then bitrate.
+// The sound-only stream yt-dlp takes for "ba": its quality score, channels, codec, then bitrate.
 const Stream *bestSound(const QList<Stream> &streams)
 {
+    const auto rank = [](const Stream &s) { return std::tuple(s.quality, s.channels, soundRank(s.acodec), s.kbps); };
     const Stream *best = nullptr;
-    for (const Stream &s : streams) {
-        if (!s.sound() || s.picture())
-            continue;
-        if (!best || soundRank(s.acodec) > soundRank(best->acodec)
-            || (soundRank(s.acodec) == soundRank(best->acodec) && s.kbps > best->kbps))
+    for (const Stream &s : streams)
+        if (s.sound() && !s.picture() && (!best || rank(s) > rank(*best)))
             best = &s;
-    }
     return best;
 }
 
@@ -297,12 +300,25 @@ qint64 estimateSize(const PreviewInfo &info, Options::Format format, int maxHeig
         const Stream *a = pick(streams, isSound, [](const Stream &s) { return s.acodec.startsWith("mp4a"); });
         return a && a->acodec.startsWith("mp4a") ? a->bytes : -1;
     }
-    if (format == Options::Wav) {   // 48 kHz, 16-bit stereo: 192 KB a second
-        const double seconds = info.seconds;
-        return seconds > 0 ? qint64(seconds * 192000) : -1;
+    // Made by ffmpeg, in kbit/s for 48 kHz stereo: WAV is 16-bit; the rest measured on real music
+    // (FLAC and ALAC come out 32-bit from YouTube's sound, Vorbis at yt-dlp's quality 5).
+    const int stereoKbps = format == Options::Wav      ? 1536
+                           : format == Options::Flac   ? 1480
+                           : format == Options::Alac   ? 1590
+                           : format == Options::Vorbis ? 136
+                                                       : 0;
+    if (stereoKbps) {
+        if (info.seconds <= 0)
+            return -1;
+        const Stream *a = bestSound(streams);
+        const int channels = a && a->channels ? a->channels : 2;
+        // Compressed 5.1 measured at about 2.5 times stereo: the extra channels are mostly quiet.
+        const double share = format == Options::Wav || channels <= 2 ? channels / 2.0 : 1 + (channels - 2) * 0.375;
+        const double rate = a && a->rate && format != Options::Vorbis ? a->rate / 48000.0 : 1;
+        return qint64(info.seconds * stereoKbps * 125 * share * rate);
     }
-    // Re-encoded (AVI, GIF) or compressed by ffmpeg (FLAC, ALAC, Vorbis): no honest guess.
-    if (format == Options::Avi || format == Options::Gif || Options::isAudio(format))
+    // GIF is cut and shrunk to taste, other sound converted from anything: no honest guess.
+    if (format == Options::Gif || Options::isAudio(format))
         return -1;
     const auto fits = [maxHeight](const Stream &s) { return s.picture() && (!maxHeight || s.height <= maxHeight); };
     const auto likedPicture = [format](const Stream &s) { return wantedPicture(s, format); };
@@ -311,6 +327,11 @@ qint64 estimateSize(const PreviewInfo &info, Options::Format format, int maxHeig
         return aac ? s.ext == "m4a" : format == Options::Webm ? s.ext == "webm" : true;
     };
     const Stream *v = pick(streams, fits, likedPicture);
+    if (v && format == Options::Avi) {   // Xvid at ffmpeg's default: about 0.047 bits a pixel, measured; MP3 at 128 kbit/s
+        const int width = v->width ? v->width : v->height * 16 / 9;
+        const double pixelsPerSecond = double(width) * v->height * (v->fps > 0 ? v->fps : 30);
+        return info.seconds > 0 ? qint64(info.seconds * (0.047 * pixelsPerSecond + 128000) / 8) : -1;
+    }
     if (!v || v->bytes < 0)
         return -1;
     if (v->sound())
@@ -322,7 +343,8 @@ qint64 estimateSize(const PreviewInfo &info, Options::Format format, int maxHeig
 QList<qint64> estimateParts(const PreviewInfo &info, Options::Format format, int maxHeight)
 {
     // Only video downloads come in two parts (picture, then sound); the rest is one file.
-    if (!Options::hasQuality(format) || info.streams.isEmpty())
+    // AVI's estimate is the made file's size, which says nothing about the parts.
+    if (!Options::hasQuality(format) || format == Options::Avi || info.streams.isEmpty())
         return {};
     QList<Stream> streams;
     for (const Stream &s : info.streams)
