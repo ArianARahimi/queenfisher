@@ -18,6 +18,7 @@
 - A download that worked on its second try no longer shows the first try's error again.
 - On videos with 5.1 sound, "Original audio" now names and sizes the track yt-dlp actually downloads, not a stereo one.
 - A broken line from yt-dlp can no longer crash Queenfisher.
+- File > Exit has the Ctrl+Q shortcut on Windows too.
 - The AppImage now starts where libOpenGL isn't installed, such as a fresh Ubuntu desktop. Queenfisher never used it.
 - The AppImage can download again on systems with a newer OpenSSL than its own (Ubuntu 26.04, Fedora 44 and others), where it failed with "TLS initialization failed" and couldn't fetch yt-dlp. It also uses the system's own list of trusted certificates now, so on Fedora connections no longer fail their certificate check.
 - On a Mac, a server that refuses the connection is now reported right away instead of after the time limit (up to two minutes). The Mac apps now need macOS 13 or newer.

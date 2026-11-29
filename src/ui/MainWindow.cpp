@@ -190,7 +190,8 @@ void MainWindow::buildMenus()
     file->addAction("&Choose Download Folder...", downloads_, &DownloadPage::chooseFolder);
     file->addAction(QIcon(":/icons/explore.png"), "&Open Downloads Directory", downloads_, &DownloadPage::openFolder);
     file->addSeparator();
-    file->addAction("E&xit", QKeySequence::Quit, this, &MainWindow::quit);
+    // Ctrl+Q everywhere (Cmd+Q on macOS): Qt's standard Quit key is empty on Windows.
+    file->addAction("E&xit", QKeySequence(Qt::CTRL | Qt::Key_Q), this, &MainWindow::quit);
 
     QMenu *view = menuBar()->addMenu("&View");
     for (int i = 0; i < tabs_->count(); ++i)
