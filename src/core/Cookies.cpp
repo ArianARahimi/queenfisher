@@ -210,31 +210,32 @@ QString randomName(const char *prefix, const char *ext)
     return prefix + QString::number(QRandomGenerator::system()->generate64(), 16) + ext;
 }
 
-// On Linux and macOS the folder's names can't be listed (nor watched, on Linux), only opened by
-// whoever knows them: the random names of the pipe and files stay Queenfisher's. `listable` for
-// clearing out leftovers, which needs to see them.
-bool cookieFolderReady(bool listable = false)
+int exporting = 0;   // exports running, all on the window's thread
+
+// While an export runs, on Linux and macOS, the folder's names can't be listed (nor watched, on
+// Linux), only opened by whoever knows them: the random names of the pipe and files stay
+// Queenfisher's. Otherwise it's an ordinary private folder, so deleting the cache still works.
+bool cookieFolderReady(bool hidden)
 {
     const QString dir = cookieFolder();
 #ifdef Q_OS_WIN
-    Q_UNUSED(listable)
+    Q_UNUSED(hidden)
     return makePrivateFolder(dir);
 #else
     return (QFileInfo::exists(dir) || makePrivateFolder(dir))
-           && ::chmod(QFile::encodeName(dir).constData(), S_IWUSR | S_IXUSR | (listable ? S_IRUSR : 0)) == 0;
+           && ::chmod(QFile::encodeName(dir).constData(), S_IWUSR | S_IXUSR | (hidden ? 0 : S_IRUSR)) == 0;
 #endif
 }
 }
 
 int removeLeftoverCookies()
 {
-    if (!QFileInfo::exists(cookieFolder()) || !cookieFolderReady(true))
+    if (!QFileInfo::exists(cookieFolder()) || !cookieFolderReady(false))
         return 0;
     QDir dir(cookieFolder());
     int removed = 0;
     for (const QString &name : dir.entryList({"all-*.txt", "all-*.pipe", "site-*.txt"}, QDir::Files | QDir::Hidden | QDir::System))
         removed += dir.remove(name) ? 1 : 0;
-    cookieFolderReady();
     return removed;
 }
 
@@ -254,6 +255,13 @@ CookieExport::~CookieExport()
     disconnect(&process_, nullptr, this, nullptr);
     ChildProcess::stopAndWait(process_);
     closePipe();
+    release();
+}
+
+void CookieExport::release()
+{
+    if (std::exchange(counted_, false) && --exporting == 0)
+        cookieFolderReady(false);
 }
 
 // yt-dlp reads the browser and saves what it read with --cookies, even without a link.
@@ -261,7 +269,9 @@ void CookieExport::start()
 {
     const QString dir = cookieFolder();
     mine_.setFileTemplate(dir + "/site-XXXXXX.txt");
-    if (!cookieFolderReady() || !(openPipe(dir) || openFile(dir)))
+    counted_ = true;
+    ++exporting;
+    if (!cookieFolderReady(true) || !(openPipe(dir) || openFile(dir)))
         return fail("Couldn't make a private place for the sign-in");
     process_.start(ytDlp_,
         {"--ignore-config", "--no-plugin-dirs", "--cookies-from-browser", browser_, "--cookies", pipe_.isEmpty() ? allFile_ : pipe_});
@@ -384,6 +394,7 @@ void CookieExport::filter()
         return fail("Couldn't save the sign-in for " + site_);
     mine_.close();
     done_ = true;
+    release();
     emit finished(true, {});
 }
 
@@ -392,6 +403,7 @@ void CookieExport::fail(const QString &why)
     closePipe();
     if (!allFile_.isEmpty())
         QFile::remove(allFile_);
+    release();
     emit finished(false, why);
 }
 #pragma endregion

@@ -72,6 +72,7 @@ private:
     void drain();                        // what yt-dlp wrote into the pipe so far
     void closeOwnWriter();
     void closePipe();
+    void release();                      // this export is over: the folder can be listed again
 
     QString ytDlp_, browser_, site_;
     QProcess process_;
@@ -83,4 +84,5 @@ private:
     QByteArray got_;
     bool tooBig_ = false;
     bool done_ = false;
+    bool counted_ = false;   // counted among the exports running
 };

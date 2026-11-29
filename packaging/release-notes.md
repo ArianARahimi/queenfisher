@@ -28,7 +28,7 @@
 - The sign-in question shows a site with a non-Latin name in its plain ASCII form too, so a look-alike name can't pass for a real one.
 - A link to a bare top-level domain no longer receives every cookie for that domain.
 - ffmpeg and Deno must print their own version text, not just start, and they're unpacked from the very bytes that were checked, so swapping the download meanwhile changes nothing.
-- Browser sign-ins: on Windows (and as root) the file every site's cookies pass through now exists only for a moment, not the whole time the browser is read. On Linux and macOS the folder they pass through can't be listed, so other programs can't find them by name.
+- Browser sign-ins: on Windows (and as root) the file every site's cookies pass through now exists only for a moment, not the whole time the browser is read. On Linux and macOS the folder they pass through can't be listed meanwhile, so other programs can't find them by name.
 - Queenfisher's folders are created private (0700), and its record files readable only by you.
 - On Linux, a second launch only talks to a running Queenfisher through a socket that belongs to you.
 - Builds use stack protection, FORTIFY_SOURCE and full RELRO.
