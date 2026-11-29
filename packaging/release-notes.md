@@ -19,7 +19,7 @@
 ### Security
 
 - yt-dlp's signature is checked only against the pinned key; extra keys or subkeys in the key file are ignored.
-- Video pictures are refused from every address that isn't public on the internet, including multicast, 6to4, Teredo and NAT64 addresses that point at a local network. Redirects are no longer followed for the quick preview.
+- Video pictures are refused from every address that isn't public on the internet, including multicast, old site-local IPv6, 6to4, Teredo and NAT64 addresses that point at a local network. Redirects are no longer followed for the quick preview.
 - The sign-in question shows a site with a non-Latin name in its plain ASCII form too, so a look-alike name can't pass for a real one.
 - A link to a bare top-level domain no longer receives every cookie for that domain.
 - ffmpeg and Deno must print their own version text, not just start, and their download is checked again after unpacking.
