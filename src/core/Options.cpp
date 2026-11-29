@@ -117,7 +117,8 @@ QStringList ytDlpArgs(const Options &o)
         a << "-S" << "vcodec:h264," + res + ",acodec:aac,ext:mp4:m4a" << "--remux-video" << Options::key(o.format);
         break;
     case Options::Avi:   // re-encoded to what old players expect (MPEG-4 picture, MP3 sound): slow
-        a << "-S" << res << "--recode-video" << "avi";
+        // Xvid refuses odd sizes, so a 1200x645 picture loses its last row.
+        a << "-S" << res << "--recode-video" << "avi" << "--postprocessor-args" << "VideoConvertor:-vf scale=trunc(iw/2)*2:trunc(ih/2)*2";
         break;
     case Options::Gif:   // picture only, small to start with
         a << "-S" << "res:480" << "-f" << "bv*/b" << "--recode-video" << "gif" << "--postprocessor-args" << gifArgs;

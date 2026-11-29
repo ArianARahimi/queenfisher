@@ -16,6 +16,7 @@
 - A download that worked on its second try no longer shows the first try's error again.
 - On videos with 5.1 sound, "Original audio" now names and sizes the track yt-dlp actually downloads, not a stereo one.
 - A broken line from yt-dlp can no longer crash Queenfisher.
+- AVI downloads no longer fail on videos with an odd width or height (Xvid can't encode those, so the last row or column is dropped).
 - The final format check gives up after 5 minutes in total and lists any files it didn't get to.
 
 ### Security
