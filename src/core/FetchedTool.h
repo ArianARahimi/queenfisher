@@ -2,6 +2,7 @@
 
 #include <QFileInfo>
 #include <QFileSystemWatcher>
+#include <QHash>
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QString>
@@ -24,7 +25,7 @@ public:
     void ensure();              // fetch if wanted and missing or old; call when idle
 
     // The part that doesn't need the network, public for tests: checks the zip's SHA-256,
-    // unpacks it with `unzipper` (tar on Windows and macOS; python3, bsdtar or unzip on Linux) and keeps only what's needed.
+    // unpacks it with `unzipper` (tar on Windows and macOS; python3 or bsdtar on Linux) and keeps only what's needed.
     bool install(const QString &zip, const QString &expectedSha256, const QString &unzipper, QString *why);
     bool installed(const QString &sha256) const;   // the copy in place came from this zip
     bool intact() const;   // every file in place is one install() checked, and nothing else is there
@@ -57,6 +58,7 @@ private:
 
     QString dir_, name_, size_;
     mutable int intact_ = -1;   // last intact() answer; -1 = not checked since the folder changed
+    mutable QHash<QString, QByteArray> checked_;   // file name -> hash, for watched files unchanged since
     mutable QFileSystemWatcher watcher_;
     bool busy_ = false;
     QString lastError_;

@@ -58,7 +58,10 @@ FetchedTool::FetchedTool(const QString &dir, const QString &name, const QString 
     : QObject(parent), dir_(dir), name_(name), size_(size)
 {
     connect(&watcher_, &QFileSystemWatcher::directoryChanged, this, [this] { intact_ = -1; });
-    connect(&watcher_, &QFileSystemWatcher::fileChanged, this, [this] { intact_ = -1; });
+    connect(&watcher_, &QFileSystemWatcher::fileChanged, this, [this](const QString &path) {
+        checked_.remove(QFileInfo(path).fileName());
+        intact_ = -1;
+    });
     // An update stopped between its two moves: the old copy comes back (and is still checked
     // file by file before use); one left beside a working copy goes.
     const QString old = dir_ + ".old";
@@ -96,7 +99,7 @@ QString FetchedTool::unzipper()
 #elif defined(Q_OS_MACOS)
     return "/usr/bin/tar";   // bsdtar
 #else
-    for (const char *program : {"python3", "bsdtar", "unzip"})   // python3's zipfile first: the same on every distro
+    for (const char *program : {"python3", "bsdtar"})   // python3's zipfile first: the same on every distro
         if (const QString found = QStandardPaths::findExecutable(program); !found.isEmpty())
             return found;
     return {};
@@ -134,9 +137,14 @@ bool FetchedTool::intact() const
         const qsizetype space = line.indexOf(' ');
         if (line.isEmpty())
             continue;
-        const QString name = QString::fromUtf8(line.mid(space + 1));
-        if (space != 64 || name.contains('/') || fileHash(dir_ + "/" + name) != line.left(64))
+        const QString name = QString::fromUtf8(line.mid(space + 1)), path = dir_ + "/" + name;
+        if (space != 64 || name.contains('/'))
             return false;
+        // Only files the watcher reports on can be trusted to be unchanged since their last check.
+        const bool known = checked_.value(name) == line.left(64) && watcher_.files().contains(path);
+        if (!known && fileHash(path) != line.left(64))
+            return false;
+        checked_.insert(name, line.left(64));
         listed << name;
     }
     listed.sort();
@@ -156,24 +164,29 @@ bool FetchedTool::install(const QString &zip, const QString &expectedSha256, con
     QFile file(zip);
     if (!file.open(QIODevice::ReadOnly))
         return fail("Couldn't read the " + name_ + " download");
-    QCryptographicHash hash(QCryptographicHash::Sha256);
-    if (!hash.addData(&file) || hash.result().toHex() != expectedSha256.toLatin1())
-        return fail("The " + name_ + " download doesn't match its checksum");
-    file.close();
-
-    // Each of these refuses paths that would leave the folder.
+    // The unpacker gets the very bytes that are hashed, through its input, never the zip's name:
+    // swapping the file meanwhile changes nothing. Both refuse paths that would leave the folder.
     QTemporaryDir unpacked;
-    const QString tool = QFileInfo(unzipper).baseName();
-    const QStringList args = tool == "unzip"   ? QStringList{"-q", zip, "-d", unpacked.path()}
-                           : tool == "python3" ? QStringList{"-I", "-m", "zipfile", "-e", zip, unpacked.path()}
-                                               : QStringList{"-xf", zip, "-C", unpacked.path()};
+    const QStringList args =
+        QFileInfo(unzipper).baseName() == "python3"
+            ? QStringList{"-I", "-c",
+                  "import io, sys, zipfile; zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())).extractall(sys.argv[1])", unpacked.path()}
+            : QStringList{"-xf", "-", "-C", unpacked.path()};
     QProcess p;
     p.start(unzipper, args);
-    if (!p.waitForFinished(300000) || p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0)
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    bool fed = p.waitForStarted();
+    while (fed && !file.atEnd()) {
+        const QByteArray chunk = file.read(1 << 20);
+        hash.addData(chunk);
+        fed = !chunk.isEmpty() && p.write(chunk) == chunk.size() && p.waitForBytesWritten(60000);
+    }
+    p.closeWriteChannel();
+    const bool done = p.waitForFinished(300000) && p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
+    if (fed && hash.result().toHex() != expectedSha256.toLatin1())
+        return fail("The " + name_ + " download doesn't match its checksum");
+    if (!fed || !done)
         return fail("Couldn't unpack " + name_);
-    // A zip replaced while it was unpacked shows up here; one swapped back in time doesn't.
-    if (fileHash(zip) != expectedSha256.toLatin1())
-        return fail("The " + name_ + " download changed while it was being unpacked");
 
     QDir(fresh).removeRecursively();
     QDir().mkpath(fresh);
@@ -279,6 +292,7 @@ void FetchedTool::finish(bool ok, const QString &message)
 {
     busy_ = false;
     intact_ = -1;   // a new copy, or the folder as the failed install left it
+    checked_.clear();
     failures_ = ok ? 0 : failures_ + 1;
     // A failed refresh keeps the copy it has; a first failure is often just the network waking
     // up (Queenfisher started with the computer), so it's reported only when the retry fails too.
