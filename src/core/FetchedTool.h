@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDateTime>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QHash>
@@ -58,7 +59,19 @@ private:
 
     QString dir_, name_, size_;
     mutable int intact_ = -1;   // last intact() answer; -1 = not checked since the folder changed
-    mutable QHash<QString, QByteArray> checked_;   // file name -> hash, for watched files unchanged since
+    // A file's hash as last checked, and what the file looked like then. The watcher can miss a
+    // change (macOS reports only the folder's), so the hash is trusted only while these match too.
+    struct Checked
+    {
+        QByteArray hash;
+        qint64 size = -1;
+        QDateTime modified, changed;   // changed: the metadata change time, which writing always moves
+        bool sameAs(const QFileInfo &f) const
+        {
+            return f.size() == size && f.lastModified() == modified && f.metadataChangeTime() == changed;
+        }
+    };
+    mutable QHash<QString, Checked> checked_;   // by file name
     mutable QFileSystemWatcher watcher_;
     bool busy_ = false;
     QString lastError_;

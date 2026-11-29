@@ -140,11 +140,13 @@ bool FetchedTool::intact() const
         const QString name = QString::fromUtf8(line.mid(space + 1)), path = dir_ + "/" + name;
         if (space != 64 || name.contains('/'))
             return false;
-        // Only files the watcher reports on can be trusted to be unchanged since their last check.
-        const bool known = checked_.value(name) == line.left(64) && watcher_.files().contains(path);
+        // A watched file that looks as it did at its last check keeps that check.
+        const QFileInfo info(path);
+        const auto last = checked_.constFind(name);
+        const bool known = last != checked_.cend() && last->hash == line.left(64) && last->sameAs(info) && watcher_.files().contains(path);
         if (!known && fileHash(path) != line.left(64))
             return false;
-        checked_.insert(name, line.left(64));
+        checked_.insert(name, {line.left(64), info.size(), info.lastModified(), info.metadataChangeTime()});
         listed << name;
     }
     listed.sort();
