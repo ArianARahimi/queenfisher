@@ -10,6 +10,7 @@
 - Starting Queenfisher no longer waits for yt-dlp's checksum or for the Library's files to be checked. Both run in the background.
 - Long downloads with a lot of log output no longer slow down as the log grows.
 - Stop during the final format check ends it right away instead of waiting for ffprobe.
+- A change to one of ffmpeg's or Deno's files no longer makes Queenfisher check all of them again, only that one.
 
 ### Fixed
 
@@ -25,7 +26,8 @@
 - Video pictures are refused from every address that isn't public on the internet, including multicast, old site-local IPv6, 6to4, Teredo and NAT64 addresses that point at a local network. Redirects are no longer followed for the quick preview.
 - The sign-in question shows a site with a non-Latin name in its plain ASCII form too, so a look-alike name can't pass for a real one.
 - A link to a bare top-level domain no longer receives every cookie for that domain.
-- ffmpeg and Deno must print their own version text, not just start, and their download is checked again after unpacking.
+- ffmpeg and Deno must print their own version text, not just start, and they're unpacked from the very bytes that were checked, so swapping the download meanwhile changes nothing.
+- Browser sign-ins: on Windows (and as root) the file every site's cookies pass through now exists only for a moment, not the whole time the browser is read. On Linux and macOS the folder they pass through can't be listed, so other programs can't find them by name.
 - Queenfisher's folders are created private (0700), and its record files readable only by you.
 - On Linux, a second launch only talks to a running Queenfisher through a socket that belongs to you.
 - Builds use stack protection, FORTIFY_SOURCE and full RELRO.
