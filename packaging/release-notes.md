@@ -17,6 +17,7 @@
 - A download that worked on its second try no longer shows the first try's error again.
 - On videos with 5.1 sound, "Original audio" now names and sizes the track yt-dlp actually downloads, not a stereo one.
 - A broken line from yt-dlp can no longer crash Queenfisher.
+- On a Mac, a server that refuses the connection is now reported right away instead of after the time limit (up to two minutes). The Mac apps now need macOS 13 or newer.
 - AVI downloads no longer fail on videos with an odd width or height (Xvid can't encode those, so the last row or column is dropped).
 - The final format check gives up after 5 minutes in total and lists any files it didn't get to.
 
