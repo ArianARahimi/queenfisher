@@ -217,7 +217,11 @@ void MainWindow::buildMenus()
     }
     QAction *signIn = settings->addAction("Use Browser &Sign-in", &s, &AppSettings::setBrowserSignIn);
     signIn->setCheckable(true);
+#ifdef Q_OS_MACOS
+    QAction *keepInTray = settings->addAction("&Keep in Menu Bar", &s, &AppSettings::setKeepInTray);
+#else
     QAction *keepInTray = settings->addAction("&Keep in Tray", &s, &AppSettings::setKeepInTray);
+#endif
     keepInTray->setCheckable(true);
     keepInTray->setEnabled(tray_ != nullptr);
     settings->addSeparator();

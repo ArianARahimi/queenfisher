@@ -70,14 +70,19 @@ SettingsPage::SettingsPage(DownloadPage *downloads, YtDlpEngine *engine, bool tr
     si->addWidget(note("Only used after a site refuses without it. Off: those downloads fail instead."));
 
     // Window
-    tray_ = new QCheckBox("Keep Queenfisher in the tray");
+#ifdef Q_OS_MACOS   // where the icon sits, in the system's own words
+    const QString trayName = "menu bar";
+#else
+    const QString trayName = "tray";
+#endif
+    tray_ = new QCheckBox("Keep Queenfisher in the " + trayName);
     tray_->setEnabled(trayAvailable);
     auto *win = new QVBoxLayout;
     win->setSpacing(6);
     win->addWidget(tray_);
     // Wayland never tells an app it was minimized, so there only closing can hide the window.
     const QString hides = QGuiApplication::platformName().startsWith("wayland") ? "Closing" : "Minimizing or closing";
-    win->addWidget(note(trayAvailable ? hides + " the window hides it there; Quit in the tray menu closes it. Off: no tray icon."
+    win->addWidget(note(trayAvailable ? hides + " the window hides it there; Quit in its menu closes it. Off: no " + trayName + " icon."
                                       : "This desktop has no tray."));
 
     // Queenfisher itself
