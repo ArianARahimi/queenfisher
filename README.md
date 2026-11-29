@@ -128,6 +128,7 @@ needs a VirusTotal API key in the repository secret `VT_API_KEY`.
 - YouTube previews show the picture and title right away, but the qualities and size still take a few seconds. Other sites take a few seconds for everything, since yt-dlp has to ask the site.
 - The tray icon has been tried on KDE and Windows 11 (where it starts in the hidden icons, under the ^). GNOME shows tray icons only with an extension; without one, minimizing works as usual.
 - AVI is re-encoded so old players can open it, which is slow for long videos. GIF is offered only for videos up to a minute, and even those make big files.
+- Sizes shown for AVI, FLAC, ALAC and OGG are estimates, since ffmpeg makes those files during the download: for music and most videos they're within about a quarter, but very old or low-resolution videos can come out half or double the size shown.
 - Skip sponsors only works on YouTube, and only for segments the SponsorBlock community has marked.
 - Deno and ffmpeg are unpacked from the very bytes whose checksum was checked, so swapping the download meanwhile changes nothing. Like any program, Queenfisher can't keep other programs running as you from changing its files afterwards; it does check each fetched file before using it.
 - On Linux, a second Queenfisher looks for one already running through a socket file, and only trusts a socket that belongs to you. If the socket can't be set up at all, two Queenfisher windows can run at the same time.
