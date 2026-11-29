@@ -279,7 +279,7 @@ void MainWindow::showActivity(int downloading, int waiting, double bytesPerSecon
 #pragma endregion
 
 #pragma region Tray and status
-// Tray icon, only with Keep in Tray on: click it (or its first menu item) to show or hide the
+// Tray icon, only with Keep in Tray on: click it (on macOS its menu) to show or hide the
 // window. Closing, View > Minimize to Tray and minimizing (not on Wayland) put the window there.
 void MainWindow::buildTray()
 {
@@ -296,10 +296,12 @@ void MainWindow::buildTray()
     menu->addSeparator();
     menu->addAction("&Quit", this, &MainWindow::quit);
     tray_->setContextMenu(menu);
+#ifndef Q_OS_MACOS   // a menu bar icon only opens its menu; toggling as well made Show hide the window again
     connect(tray_, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason why) {
         if (why == QSystemTrayIcon::Trigger)
             toggleWindow();
     });
+#endif
     connect(&AppSettings::get(), &AppSettings::changed, this, &MainWindow::showTray);
     // Logging out or shutting down closes Queenfisher even when it's kept in the tray.
     connect(qApp, &QGuiApplication::commitDataRequest, this, [this] { quitting_ = true; });
