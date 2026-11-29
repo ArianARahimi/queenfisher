@@ -7,6 +7,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QGridLayout>
+#include <QGuiApplication>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -69,13 +70,15 @@ SettingsPage::SettingsPage(DownloadPage *downloads, YtDlpEngine *engine, bool tr
     si->addWidget(note("Only used after a site refuses without it. Off: those downloads fail instead."));
 
     // Window
-    tray_ = new QCheckBox("Minimizing hides Queenfisher in the tray");
+    tray_ = new QCheckBox("Keep Queenfisher in the tray");
     tray_->setEnabled(trayAvailable);
     auto *win = new QVBoxLayout;
     win->setSpacing(6);
     win->addWidget(tray_);
-    if (!trayAvailable)
-        win->addWidget(note("This desktop has no tray."));
+    // Wayland never tells an app it was minimized, so there only closing can hide the window.
+    const QString hides = QGuiApplication::platformName().startsWith("wayland") ? "Closing" : "Minimizing or closing";
+    win->addWidget(note(trayAvailable ? hides + " the window hides it there; Quit in the tray menu closes it. Off: no tray icon."
+                                      : "This desktop has no tray."));
 
     // Queenfisher itself
     updates_ = new QCheckBox("Check for new versions once a day");
@@ -122,7 +125,7 @@ SettingsPage::SettingsPage(DownloadPage *downloads, YtDlpEngine *engine, bool tr
     connect(atOnce_, &QComboBox::activated, this, [this] { downloads_->setDownloadsAtOnce(atOnce_->currentData().toInt()); });
     connect(existing_, &QComboBox::activated, this, [this, &s] { s.setExisting(AppSettings::Existing(existing_->currentData().toInt())); });
     connect(signIn_, &QCheckBox::toggled, &s, &AppSettings::setBrowserSignIn);
-    connect(tray_, &QCheckBox::toggled, &s, &AppSettings::setMinimizeToTray);
+    connect(tray_, &QCheckBox::toggled, &s, &AppSettings::setKeepInTray);
     connect(updates_, &QCheckBox::toggled, &s, &AppSettings::setUpdateCheck);
     connect(checkApp, &QPushButton::clicked, this, &SettingsPage::checkForAppUpdate);
     connect(channel_, &QComboBox::activated, this, [this] { engine_->switchChannel(YtDlpEngine::Channel(channel_->currentData().toInt())); });
@@ -143,7 +146,7 @@ void SettingsPage::refresh()
     atOnce_->setCurrentIndex(atOnce_->findData(s.downloadsAtOnce()));
     existing_->setCurrentIndex(existing_->findData(int(s.existing())));
     signIn_->setChecked(s.browserSignIn());
-    tray_->setChecked(s.minimizeToTray());
+    tray_->setChecked(s.keepInTray());
     updates_->setChecked(s.updateCheck());
     const QString v = engine_->version();
     version_->setText(engine_->busy() ? "Updating..." : v.isEmpty() ? "Not installed yet" : v);

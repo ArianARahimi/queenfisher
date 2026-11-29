@@ -35,7 +35,7 @@ Finished downloads stay in the **Library** tab, where you can search them, open 
 - Downloading the same video again asks whether to keep the file you have or overwrite it. Another quality is saved as its own file.
 - Unfinished pieces stay out of your download folder, so only the finished file appears there.
 - You only get the format you picked. Streams that can't become it aren't downloaded, and every finished file is checked with ffprobe: one that isn't the right container and codecs is deleted, and the download shows as failed.
-- Sits in the system tray when minimized, with download progress on hover.
+- Can stay in the system tray (Settings > Keep Queenfisher in the tray), with download progress on hover. Off by default: minimize and close work as usual.
 
 | Library | Sound formats |
 | --- | --- |
@@ -126,7 +126,7 @@ needs a VirusTotal API key in the repository secret `VT_API_KEY`.
 - Clicking Download before the preview is in leaves the sound part's size to a guess, so the bar can jump a little when the sound starts.
 - Checked on Linux (KDE), Windows 11 and macOS 26 (Intel, in a virtual machine). The window frame and title bar are the system's own.
 - YouTube previews show the picture and title right away, but the qualities and size still take a few seconds. Other sites take a few seconds for everything, since yt-dlp has to ask the site.
-- The tray icon has been tried on KDE and Windows 11 (where it starts in the hidden icons, under the ^). GNOME shows tray icons only with an extension; without one, minimizing works as usual.
+- The tray icon has been tried on KDE and Windows 11 (where it starts in the hidden icons, under the ^). GNOME shows tray icons only with an extension; without one, the tray setting is greyed out. On Wayland an app is never told it was minimized, so there only closing the window puts it in the tray; minimizing leaves it in the taskbar.
 - AVI is re-encoded so old players can open it, which is slow for long videos. GIF is offered only for videos up to a minute, and even those make big files.
 - Sizes shown for AVI, FLAC, ALAC and OGG are estimates, since ffmpeg makes those files during the download: for music and most videos they're within about a quarter, but very old or low-resolution videos can come out half or double the size shown.
 - Skip sponsors only works on YouTube, and only for segments the SponsorBlock community has marked.

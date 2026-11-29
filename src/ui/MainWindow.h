@@ -39,6 +39,10 @@ private:
     void noteOldFfmpeg();
     void askToContinue(const QString &title, const QString &message);
     void buildTray();
+    void showTray();         // the icon is there only while Keep in Tray is on
+    bool inTray() const;     // minimizing or closing hides the window in the tray
+    void quit();             // File > Exit, the tray's Quit: closes even when kept in the tray
+    bool onScreen() const;
     void toggleWindow();
     void showWindow();
     void updateShowHide();   // the tray menu says what clicking it will do
@@ -61,5 +65,6 @@ private:
     QSystemTrayIcon *tray_ = nullptr;
     QAction *toTray_ = nullptr;     // View > Minimize to Tray
     QAction *showHide_ = nullptr;   // the tray menu's first item
+    bool quitting_ = false;
     bool busy_ = false;             // something is downloading, converting or waiting
 };

@@ -35,6 +35,7 @@
 #include <QTabWidget>
 #include <QTimer>
 #include <QUrl>
+#include <QWindow>
 
 #include <memory>
 
@@ -130,6 +131,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 void MainWindow::closeEvent(QCloseEvent *event)
 {
     QSettings().setValue("window", saveGeometry());
+    if (inTray() && !quitting_) {
+        event->ignore();
+        hide();
+        return;
+    }
     QMainWindow::closeEvent(event);
 }
 
@@ -168,7 +174,13 @@ void MainWindow::askToContinue(const QString &title, const QString &message)
 {
     if (QMessageBox::warning(this, title + " is missing", message, QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Ok)
         == QMessageBox::Cancel)
-        QTimer::singleShot(0, qApp, &QApplication::quit);
+        QTimer::singleShot(0, this, &MainWindow::quit);
+}
+
+void MainWindow::quit()
+{
+    quitting_ = true;
+    QApplication::quit();
 }
 
 void MainWindow::buildMenus()
@@ -178,7 +190,7 @@ void MainWindow::buildMenus()
     file->addAction("&Choose Download Folder...", downloads_, &DownloadPage::chooseFolder);
     file->addAction(QIcon(":/icons/explore.png"), "&Open Downloads Directory", downloads_, &DownloadPage::openFolder);
     file->addSeparator();
-    file->addAction("E&xit", QKeySequence::Quit, qApp, &QApplication::quit);
+    file->addAction("E&xit", QKeySequence::Quit, this, &MainWindow::quit);
 
     QMenu *view = menuBar()->addMenu("&View");
     for (int i = 0; i < tabs_->count(); ++i)
@@ -204,21 +216,21 @@ void MainWindow::buildMenus()
     }
     QAction *signIn = settings->addAction("Use Browser &Sign-in", &s, &AppSettings::setBrowserSignIn);
     signIn->setCheckable(true);
-    QAction *trayOnMinimize = settings->addAction("&Hide in Tray When Minimized", &s, &AppSettings::setMinimizeToTray);
-    trayOnMinimize->setCheckable(true);
-    trayOnMinimize->setEnabled(tray_ != nullptr);
+    QAction *keepInTray = settings->addAction("&Keep in Tray", &s, &AppSettings::setKeepInTray);
+    keepInTray->setCheckable(true);
+    keepInTray->setEnabled(tray_ != nullptr);
     settings->addSeparator();
     settings->addAction(QIcon(":/icons/retry.png"), "&Check for yt-dlp Updates", engine_, &YtDlpEngine::updateNow);
     QAction *nightly = settings->addAction("Use &Nightly yt-dlp", this, [this](bool on) {
         engine_->switchChannel(on ? YtDlpEngine::Nightly : YtDlpEngine::Stable);
     });
     nightly->setCheckable(true);
-    connect(settings, &QMenu::aboutToShow, this, [this, atOnceGroup, signIn, trayOnMinimize, nightly] {
+    connect(settings, &QMenu::aboutToShow, this, [this, atOnceGroup, signIn, keepInTray, nightly] {
         const AppSettings &s = AppSettings::get();
         for (QAction *a : atOnceGroup->actions())
             a->setChecked(a->data().toInt() == s.downloadsAtOnce());
         signIn->setChecked(s.browserSignIn());
-        trayOnMinimize->setChecked(s.minimizeToTray());
+        keepInTray->setChecked(s.keepInTray());
         nightly->setChecked(engine_->channel() == YtDlpEngine::Nightly);
         nightly->setEnabled(!engine_->busy());
     });
@@ -267,33 +279,53 @@ void MainWindow::showActivity(int downloading, int waiting, double bytesPerSecon
 #pragma endregion
 
 #pragma region Tray and status
-// Tray icon: click it (or its first menu item) to show or hide the window. Minimizing, or
-// View > Minimize to Tray, puts the window there.
+// Tray icon, only with Keep in Tray on: click it (or its first menu item) to show or hide the
+// window. Closing, View > Minimize to Tray and minimizing (not on Wayland) put the window there.
 void MainWindow::buildTray()
 {
     toTray_ = new QAction("Minimize to &Tray", this);
     toTray_->setShortcut(QKeySequence("Ctrl+M"));
+    toTray_->setEnabled(false);
     connect(toTray_, &QAction::triggered, this, &QWidget::hide);
-    if (!QSystemTrayIcon::isSystemTrayAvailable()) {
-        toTray_->setEnabled(false);   // nowhere to go: minimizing works as usual
-        return;
-    }
+    if (!QSystemTrayIcon::isSystemTrayAvailable())
+        return;   // nowhere to go: minimizing and closing work as usual
     tray_ = new QSystemTrayIcon(windowIcon(), this);
     auto *menu = new QMenu(this);
     showHide_ = menu->addAction("&Hide Queenfisher", this, &MainWindow::toggleWindow);
+    connect(menu, &QMenu::aboutToShow, this, &MainWindow::updateShowHide);
     menu->addSeparator();
-    menu->addAction("&Quit", qApp, &QApplication::quit);
+    menu->addAction("&Quit", this, &MainWindow::quit);
     tray_->setContextMenu(menu);
     connect(tray_, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason why) {
         if (why == QSystemTrayIcon::Trigger)
             toggleWindow();
     });
-    tray_->show();
+    connect(&AppSettings::get(), &AppSettings::changed, this, &MainWindow::showTray);
+    // Logging out or shutting down closes Queenfisher even when it's kept in the tray.
+    connect(qApp, &QGuiApplication::commitDataRequest, this, [this] { quitting_ = true; });
+    showTray();
+}
+
+void MainWindow::showTray()
+{
+    const bool on = AppSettings::get().keepInTray();
+    tray_->setVisible(on);
+    toTray_->setEnabled(on);
+}
+
+bool MainWindow::inTray() const { return tray_ && AppSettings::get().keepInTray(); }
+
+// On screen, as far as Qt can tell: Wayland never reports a minimize, only that nothing shows,
+// and X11 still counts a window on another desktop as shown (but not as the active one).
+bool MainWindow::onScreen() const
+{
+    const bool shown = isVisible() && !isMinimized() && windowHandle() && windowHandle()->isExposed();
+    return shown && (QGuiApplication::platformName() != "xcb" || isActiveWindow());
 }
 
 void MainWindow::toggleWindow()
 {
-    if (isVisible() && !isMinimized()) {
+    if (onScreen()) {
         hide();
         return;
     }
@@ -302,6 +334,8 @@ void MainWindow::toggleWindow()
 
 void MainWindow::showWindow()
 {
+    if (isVisible() && !onScreen())
+        hide();   // minimized or on another desktop: showing it again brings it here
     setWindowState(windowState() & ~Qt::WindowMinimized);   // keeps it maximized if it was
     show();
     raise();
@@ -328,7 +362,7 @@ void MainWindow::bringBack(const QByteArray &waylandToken, [[maybe_unused]] cons
 void MainWindow::updateShowHide()
 {
     if (showHide_)
-        showHide_->setText(isVisible() && !isMinimized() ? "&Hide Queenfisher" : "&Show Queenfisher");
+        showHide_->setText(onScreen() ? "&Hide Queenfisher" : "&Show Queenfisher");
 }
 
 void MainWindow::showEvent(QShowEvent *event)
@@ -349,7 +383,7 @@ void MainWindow::changeEvent(QEvent *event)
     if (event->type() != QEvent::WindowStateChange)
         return;
     updateShowHide();
-    if (isMinimized() && tray_ && AppSettings::get().minimizeToTray())
+    if (isMinimized() && inTray())
         QTimer::singleShot(0, this, &QWidget::hide);   // after the minimize finishes
 }
 

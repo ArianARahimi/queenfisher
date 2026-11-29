@@ -69,8 +69,8 @@ void AppSettings::allowSignIn(const QString &url)
     }
 }
 
-bool AppSettings::minimizeToTray() const { return QSettings().value("minimizeToTray", true).toBool(); }
-void AppSettings::setMinimizeToTray(bool on) { save("minimizeToTray", on); }
+bool AppSettings::keepInTray() const { return QSettings().value("keepInTray", false).toBool(); }
+void AppSettings::setKeepInTray(bool on) { save("keepInTray", on); }
 
 bool AppSettings::updateCheck() const { return QSettings().value("updateCheck", true).toBool(); }
 void AppSettings::setUpdateCheck(bool on) { save("updateCheck", on); }

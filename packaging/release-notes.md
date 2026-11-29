@@ -4,6 +4,7 @@
 
 - `queenfisher --version` (or `-v`) prints the version without opening a window, also from a Windows terminal.
 - AVI, FLAC, ALAC and OGG now show a size estimate too.
+- Keeping Queenfisher in the tray is now a setting, off by default. With it on, closing the window also puts it in the tray, and Quit in the tray menu closes Queenfisher. With it off there's no tray icon, and minimize and close work as usual.
 
 ### Faster
 
@@ -20,6 +21,7 @@
 - On a Mac, a server that refuses the connection is now reported right away instead of after the time limit (up to two minutes). The Mac apps now need macOS 13 or newer.
 - AVI downloads no longer fail on videos with an odd width or height (Xvid can't encode those, so the last row or column is dropped).
 - The final format check gives up after 5 minutes in total and lists any files it didn't get to.
+- On Wayland, clicking the tray icon while the window was minimized hid it completely instead of bringing it back. Clicking it now always brings the window back unless it's already showing, also from another desktop.
 
 ### Security
 
