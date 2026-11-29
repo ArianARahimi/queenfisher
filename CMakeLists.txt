@@ -60,7 +60,9 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT CMAKE_BUILD_TYPE STREQUAL "")
     target_compile_options(queenfisher PRIVATE -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3)
 endif()
 if(UNIX AND NOT APPLE)
-    target_link_options(queenfisher PRIVATE -Wl,-z,now)
+    # --as-needed: Qt passes OpenGL along, which Queenfisher never calls; needing it kept the
+    # AppImage from starting where libOpenGL isn't installed (Ubuntu's default desktop).
+    target_link_options(queenfisher PRIVATE -Wl,-z,now -Wl,--as-needed)
 endif()
 target_link_libraries(queenfisher PRIVATE Qt6::Widgets Qt6::Network OpenSSL::Crypto)
 # yt-dlp's signing key (fingerprint AC0CBBE6848D6A873464AF4E57CF65933B5A7581), same as yt-dlp's public.key.
