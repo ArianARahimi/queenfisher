@@ -14,6 +14,11 @@ if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
     list(FILTER gl EXCLUDE REGEX "AGL")
     set_target_properties(WrapOpenGL::WrapOpenGL PROPERTIES INTERFACE_LINK_LIBRARIES "${gl}")
 endif()
+# Nothing here calls OpenGL, and Qt Gui brings its own libGL. Linking Qt's OpenGL anyway made the
+# app need libOpenGL, so the AppImage didn't start where it isn't installed (Ubuntu's default).
+if(UNIX AND NOT APPLE AND TARGET WrapOpenGL::WrapOpenGL)
+    set_target_properties(WrapOpenGL::WrapOpenGL PROPERTIES INTERFACE_LINK_LIBRARIES "")
+endif()
 qt_standard_project_setup()
 
 qt_add_executable(queenfisher
@@ -60,9 +65,7 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT CMAKE_BUILD_TYPE STREQUAL "")
     target_compile_options(queenfisher PRIVATE -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3)
 endif()
 if(UNIX AND NOT APPLE)
-    # --as-needed: Qt passes OpenGL along, which Queenfisher never calls; needing it kept the
-    # AppImage from starting where libOpenGL isn't installed (Ubuntu's default desktop).
-    target_link_options(queenfisher PRIVATE -Wl,-z,now -Wl,--as-needed)
+    target_link_options(queenfisher PRIVATE -Wl,-z,now)
 endif()
 target_link_libraries(queenfisher PRIVATE Qt6::Widgets Qt6::Network OpenSSL::Crypto)
 # yt-dlp's signing key (fingerprint AC0CBBE6848D6A873464AF4E57CF65933B5A7581), same as yt-dlp's public.key.

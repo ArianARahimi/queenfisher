@@ -8,6 +8,8 @@
 #include <QFileInfo>
 #include <QNetworkProxyFactory>
 #include <QSettings>
+#include <QSslCertificate>
+#include <QSslConfiguration>
 #include <QStandardPaths>
 #include <QStringList>
 
@@ -52,6 +54,28 @@ void addPackageManagerPaths()
 #endif
 }
 
+// The AppImage carries Ubuntu's OpenSSL, which can't use every system's certificate store
+// (on Fedora each download failed its certificate check). Give Qt the system's own list of
+// root certificates instead, from the first bundle file there is.
+void useSystemCertificates()
+{
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
+    if (!qEnvironmentVariableIsSet("APPIMAGE"))
+        return;
+    // Debian, Ubuntu and Arch; Fedora and RHEL; openSUSE; Alpine and others.
+    for (const char *file : {"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+             "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem"}) {
+        const QList<QSslCertificate> roots = QSslCertificate::fromPath(QString::fromLatin1(file));
+        if (roots.isEmpty())
+            continue;
+        QSslConfiguration config = QSslConfiguration::defaultConfiguration();
+        config.setCaCertificates(roots);
+        QSslConfiguration::setDefaultConfiguration(config);
+        return;
+    }
+#endif
+}
+
 // History, partial downloads and settings (sign-in sites) for this user's eyes only.
 void keepFoldersPrivate()
 {
@@ -74,6 +98,7 @@ int main(int argc, char *argv[])
     QApplication::setOrganizationName("Queenfisher");
     QApplication::setApplicationVersion(QUEENFISHER_VERSION);
     keepFoldersPrivate();
+    useSystemCertificates();
 
     SingleInstance instance(SingleInstance::defaultName(), tokens);
     if (instance.alreadyRunning())
