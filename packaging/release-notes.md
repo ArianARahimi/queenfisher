@@ -19,6 +19,7 @@
 - On videos with 5.1 sound, "Original audio" now names and sizes the track yt-dlp actually downloads, not a stereo one.
 - A broken line from yt-dlp can no longer crash Queenfisher.
 - The AppImage now starts where libOpenGL isn't installed, such as a fresh Ubuntu desktop. Queenfisher never used it.
+- The AppImage can download again on systems with a newer OpenSSL than its own (Ubuntu 26.04, Fedora 44 and others), where it failed with "TLS initialization failed" and couldn't fetch yt-dlp.
 - On a Mac, a server that refuses the connection is now reported right away instead of after the time limit (up to two minutes). The Mac apps now need macOS 13 or newer.
 - AVI downloads no longer fail on videos with an odd width or height (Xvid can't encode those, so the last row or column is dropped).
 - The final format check gives up after 5 minutes in total and lists any files it didn't get to.

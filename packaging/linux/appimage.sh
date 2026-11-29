@@ -34,7 +34,11 @@ export QMAKE
 export LD_LIBRARY_PATH="$("$QMAKE" -query QT_INSTALL_LIBS)${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export LDAI_OUTPUT="dist/Queenfisher-$version-x86_64.AppImage"
 export EXTRA_PLATFORM_PLUGINS="libqwayland-generic.so"
-"$tools/linuxdeploy-x86_64.AppImage" --appdir build/AppDir --plugin qt \
+# Qt loads libssl at run time, so linuxdeploy only bundles libcrypto. Bundle the libssl from the
+# same OpenSSL too: a newer system libssl can't run on the older bundled libcrypto (no TLS at all).
+ssl=$(ldconfig -p | awk '/libssl\.so\.3 .*x86-64/ {print $NF; exit}')
+[ -f "$ssl" ] || { echo "No libssl.so.3 to bundle"; exit 1; }
+"$tools/linuxdeploy-x86_64.AppImage" --appdir build/AppDir --plugin qt --library "$ssl" \
     --desktop-file build/AppDir/usr/share/applications/queenfisher.desktop \
     --icon-file build/AppDir/usr/share/icons/hicolor/256x256/apps/queenfisher.png
 
@@ -47,7 +51,7 @@ for dir in wayland-shell-integration wayland-decoration-client wayland-graphics-
     cp -r "$plugins/$dir" build/AppDir/usr/plugins/
     deps="$deps --deploy-deps-only=build/AppDir/usr/plugins/$dir"
 done
-ls build/AppDir/usr/plugins/wayland-shell-integration/libxdg-shell.so
+ls build/AppDir/usr/plugins/wayland-shell-integration/libxdg-shell.so build/AppDir/usr/lib/libssl.so.3
 
 # shellcheck disable=SC2086  # $deps is a list of options
 "$tools/linuxdeploy-x86_64.AppImage" --appdir build/AppDir $deps --output appimage \
