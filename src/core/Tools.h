@@ -15,6 +15,9 @@ struct MissingTool
 // ownFfmpeg: Queenfisher has (or will fetch) its own ffmpeg, as on Windows.
 QList<MissingTool> missingTools(bool ownFfmpeg);
 
-// From "ffmpeg -version" output: a log line if the installed ffmpeg is older than the oldest
-// line ffmpeg still fixes, since it reads files from any site. Empty if new enough or unknown.
-QString oldFfmpegNote(const QByteArray &versionOutput);
+// ffmpeg reads files from any site, so an old one is worth pointing out.
+inline constexpr const char *oldestFixedFfmpeg = "5.1";   // ffmpeg's oldest line still getting fixes
+
+// From "ffmpeg -version" output: its version if older than oldestFixedFfmpeg, else empty
+// (also when unknown, as for git builds).
+QString oldFfmpegVersion(const QByteArray &versionOutput);

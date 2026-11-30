@@ -13,17 +13,11 @@ QList<MissingTool> missingTools(bool ownFfmpeg)
     return missing;
 }
 
-QString oldFfmpegNote(const QByteArray &versionOutput)
+QString oldFfmpegVersion(const QByteArray &versionOutput)
 {
-    static const QVersionNumber oldestFixed(5, 1);   // ffmpeg's oldest line still getting fixes
     // "ffmpeg version 6.1.1-3ubuntu5" or "n7.1"; git builds ("N-118000-g...") stay unknown.
     static const QRegularExpression version(R"(^ffmpeg version n?(\d+\.\d+(?:\.\d+)?))");
     const QRegularExpressionMatch m = version.match(QString::fromUtf8(versionOutput.left(200)));
-    if (!m.hasMatch())
-        return {};
-    const QVersionNumber v = QVersionNumber::fromString(m.captured(1));
-    if (v >= oldestFixed)
-        return {};
-    return "ffmpeg " + m.captured(1) + " is older than " + oldestFixed.toString()
-           + ": newer ones fix bugs in reading media files, updating it is safer";
+    const bool old = m.hasMatch() && QVersionNumber::fromString(m.captured(1)) < QVersionNumber::fromString(oldestFixedFfmpeg);
+    return old ? m.captured(1) : QString();
 }

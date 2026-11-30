@@ -152,7 +152,8 @@ void MainWindow::checkTools()
         noteOldFfmpeg();
 }
 
-// The installed ffmpeg's version, asked in the background; an old one gets a log line.
+// The installed ffmpeg's version, asked in the background; an old one gets a log line and a
+// status bar cell that stays, since the log is easy to miss.
 void MainWindow::noteOldFfmpeg()
 {
     const QString ffmpeg = QStandardPaths::findExecutable("ffmpeg");
@@ -160,10 +161,16 @@ void MainWindow::noteOldFfmpeg()
         return;
     auto *p = new QProcess(this);
     connect(p, &QProcess::finished, this, [this, p] {
-        const QString note = oldFfmpegNote(p->readAllStandardOutput());
-        if (!note.isEmpty())
-            downloads_->log(note);
         p->deleteLater();
+        const QString version = oldFfmpegVersion(p->readAllStandardOutput());
+        if (version.isEmpty())
+            return;
+        const QString note = "ffmpeg " + version + " is older than " + oldestFixedFfmpeg
+                             + ": newer ones fix bugs in reading media files, updating it is safer";
+        downloads_->log(note);
+        ffmpegCell_->setText(QString("<span style='color:%1'>ffmpeg %2 is out of date</span>").arg(Theme::failed.name(), version));
+        ffmpegCell_->setToolTip(note);
+        ffmpegCell_->show();
     });
     connect(p, &QProcess::errorOccurred, p, &QObject::deleteLater);
     p->start(ffmpeg, {"-hide_banner", "-version"});
@@ -266,6 +273,10 @@ void MainWindow::buildStatusBar()
     updateCell_->setOpenExternalLinks(true);
     updateCell_->hide();
     statusBar()->addPermanentWidget(updateCell_);
+    ffmpegCell_ = new QLabel;
+    ffmpegCell_->setObjectName("cell");
+    ffmpegCell_->hide();
+    statusBar()->addPermanentWidget(ffmpegCell_);
     statusBar()->addPermanentWidget(engineCell_);
 }
 

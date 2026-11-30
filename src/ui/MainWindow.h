@@ -60,6 +60,7 @@ private:
     QLabel *activity_ = nullptr;
     QLabel *engineCell_ = nullptr;
     QLabel *updateCell_ = nullptr;   // "Queenfisher 0.2.0 is out", a link to the download page
+    QLabel *ffmpegCell_ = nullptr;   // "ffmpeg 4.4 is out of date" (Linux, macOS)
     AppUpdate *appUpdate_ = nullptr;
     bool askedForUpdate_ = false;    // the next answer comes from a check the user started
     QSystemTrayIcon *tray_ = nullptr;
