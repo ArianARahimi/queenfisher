@@ -61,7 +61,14 @@ Get the newest version from [Releases](https://github.com/ArianARahimi/queenfish
 - **Windows:** download `Queenfisher-<version>-windows.exe` and run it. It's the whole program; nothing to install or unpack. The first time, Windows may say it protected your PC: click **More info**, then **Run anyway**.
 - **macOS** (13 or newer): download the `-macos.zip` (Apple Silicon) or `-macos-intel.zip` (Intel), open it and open Queenfisher. The first time, macOS blocks it: System Settings → Privacy & Security → **Open Anyway**.
 
-To check that a download was built by this repository's GitHub Actions and not changed since, use the [GitHub CLI](https://cli.github.com/): `gh attestation verify <file> --repo ArianARahimi/queenfisher`.
+Each release's `SHA256SUMS` is signed with Queenfisher's release key, [`packaging/release-key.pub.pem`](packaging/release-key.pub.pem), which never leaves the maintainer's computer. To check a download, put it next to `SHA256SUMS`, `SHA256SUMS.sig` and the key, then run:
+
+```
+openssl pkeyutl -verify -rawin -pubin -inkey release-key.pub.pem -in SHA256SUMS -sigfile SHA256SUMS.sig
+sha256sum -c --ignore-missing SHA256SUMS
+```
+
+Queenfisher itself only tells you about a new version when its signature checks out, so even someone who took over the GitHub account couldn't announce a fake one. To check that a download was built by this repository's GitHub Actions and not changed since, use the [GitHub CLI](https://cli.github.com/): `gh attestation verify <file> --repo ArianARahimi/queenfisher`.
 
 Queenfisher uses [ffmpeg](https://ffmpeg.org/) to join video and sound and to convert between formats. On Windows it fetches yt-dlp's own build the first time (about 90 MB); on Linux and macOS, install ffmpeg yourself (on a Mac with [Homebrew](https://brew.sh/), or [MacPorts](https://www.macports.org/) on Intel Macs, which Homebrew no longer supports). YouTube also needs [Deno](https://deno.com/): one you have installed is used, otherwise Queenfisher fetches the official build (about 45 MB). Each Queenfisher release names one exact build of each and carries its SHA-256, so a file that differs in any way is refused. Newer builds come with Queenfisher updates.
 
@@ -105,7 +112,9 @@ To build the Windows `.exe` on Linux (MinGW, host Qt 6.12; builds a static Qt th
 
 GitHub Actions builds every push to `main`, checks each file on VirusTotal and puts it on the
 "Latest build" pre-release for testing. A commit titled `Release vX.Y.Z`, with the same version in
-`CMakeLists.txt`, also publishes that release. Nothing VirusTotal flags is published. The check
+`CMakeLists.txt`, also drafts that release; `tools/sign-release.sh`, run right after the push,
+waits for it, checks every file's attestation, signs `SHA256SUMS` and publishes it. The signing
+key comes from `tools/make-release-key.sh`. Nothing VirusTotal flags gets as far as a draft. The check
 needs a VirusTotal API key in the repository secret `VT_API_KEY`.
 
 ## Known issues
@@ -118,6 +127,7 @@ needs a VirusTotal API key in the repository secret `VT_API_KEY`.
 - Fetching Queenfisher's own Deno has been tried on Windows, macOS (Intel) and Ubuntu 26.04 (on Linux it's used only when no Deno is installed).
 - The Mac builds now use OpenSSL built from its pinned source instead of Homebrew's. Release builds no longer reuse the cached Windows Qt; that hasn't been through a release yet. A Windows release also takes its build tools only from Arch's archive of one day, never from Arch's current mirror (only test builds may fall back to it); also not through a release yet.
 - Build attestations (`gh attestation verify`) are made for each latest build; 1.1.0 is the first release to get them.
+- Signed releases start after 2.0.0, so 2.0.0 and older don't check signatures. The signing script and the new-version notice's signature check have been tested with throwaway keys and automated tests, not yet through a real release.
 - An installed ffmpeg older than 5.1 gets a note in the log and in the status bar, since newer ones fix bugs in reading media files. Tried on Linux, not yet on macOS. Putting back ffmpeg after an update stopped halfway has been tried on Windows 11.
 - The Mac apps aren't signed by Apple. The Intel build has been tried on macOS 26 (in a virtual machine); the Apple Silicon build hasn't been tried yet.
 - Browser sign-in is off until you turn it on in Settings. Then, the first time a site asks for a sign-in, Queenfisher asks whether to use your default browser's cookies for that site, and remembers the answer until sign-in is turned off. yt-dlp then gets that site's cookies only, never the browser's whole set. To pick them out, the browser's cookies pass through Queenfisher once: on Linux and macOS only through a pipe, never a file (tried on Linux with a real Waterfox sign-in; not yet on macOS). On Windows they pass through a file in Queenfisher's own folder, which exists only from the moment yt-dlp finishes reading the browser until Queenfisher has picked the site's cookies out; the same happens on Linux and macOS when the cache folder can't hold a pipe or Queenfisher runs as root (tried on Linux as root). On Linux and macOS that folder's contents can't be listed while a sign-in is being read, so other programs can't find the pipe or files by name. A real sign-in has been tried on Linux (Waterfox) and Windows 11 (Firefox). Finding the default browser works on Linux and Windows, including newer Windows 11 builds; on macOS it hasn't been tried yet, and Safari's cookies need Full Disk Access for Queenfisher (System Settings, Privacy & Security). On Windows, Chrome and Edge often lock their cookies away from other programs, so yt-dlp can't use them; Firefox-based browsers work.

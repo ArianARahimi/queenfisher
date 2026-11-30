@@ -1,0 +1,31 @@
+name: Website
+
+# A published release (tools/sign-release.sh publishes the signed draft) puts its downloads
+# on composersoftware.net. SITE_DEPLOY_TOKEN may only run composersoftware.net's workflows.
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  redeploy:
+    if: startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Redeploy composersoftware.net
+        env:
+          TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN }}
+        run: |
+          set -eu
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::SITE_DEPLOY_TOKEN isn't set: the website updates on its daily run instead."
+            exit 0
+          fi
+          curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/ArianARahimi/composersoftware-site/actions/workflows/deploy.yml/dispatches \
+            -d '{"ref":"main"}'
+          echo "Website deploy started."

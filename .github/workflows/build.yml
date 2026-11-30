@@ -2,8 +2,9 @@ name: Build
 
 # Every push to main: builds Queenfisher for Linux (AppImage), Windows (one .exe) and macOS (zips),
 # checks every file on VirusTotal, and puts them on the "latest-build" pre-release for testing.
-# A commit titled "Release vX.Y.Z" (matching the version in CMakeLists.txt) also publishes
-# release vX.Y.Z. Nothing is published that VirusTotal flags.
+# A commit titled "Release vX.Y.Z" (matching the version in CMakeLists.txt) also drafts
+# release vX.Y.Z, which tools/sign-release.sh signs and publishes. Nothing VirusTotal flags
+# gets that far.
 
 on:
   push:
@@ -241,9 +242,11 @@ jobs:
           tag="v$v"
           [ "$(printf '%s' "$SUBJECT" | head -n 1)" = "Release $tag" ] ||
             { echo "The commit says '$SUBJECT' but CMakeLists.txt has version $v"; exit 1; }
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "$tag is already released; bump the version first."; exit 1
-          fi
+          # A draft never shipped (CI ran again before it was signed): it makes way for this one.
+          case $(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null) in
+            true) gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes ;;
+            false) echo "$tag is already released; bump the version first."; exit 1 ;;
+          esac
           # A tag without a release never shipped (pushed too early): it moves to this commit.
           gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" >/dev/null 2>&1 || true
           # Fixed names too, for the website's download buttons (releases/latest/download/<name>).
@@ -263,25 +266,7 @@ jobs:
 
           **macOS:** download \`Queenfisher-$v-macos.zip\` (Apple Silicon) or \`Queenfisher-$v-macos-intel.zip\` (Intel), open it and open **Queenfisher**. The first time, macOS blocks it: System Settings → Privacy & Security → **Open Anyway**. Needs ffmpeg (\`brew install ffmpeg\`).
 
-          Every file was checked on VirusTotal before this was published. SHA-256 checksums are in \`SHA256SUMS\`. To check that a file was built by this repository's GitHub Actions: \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`.
+          Every file was checked on VirusTotal before this was published. SHA-256 checksums are in \`SHA256SUMS\`, signed with Queenfisher's release key (\`packaging/release-key.pub.pem\` in the repository): \`openssl pkeyutl -verify -rawin -pubin -inkey release-key.pub.pem -in SHA256SUMS -sigfile SHA256SUMS.sig\`, then \`sha256sum -c --ignore-missing SHA256SUMS\`. To check that a file was built by this repository's GitHub Actions: \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`.
           EOF
           } > "$RUNNER_TEMP/notes.md"
-          gh release create "$tag" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Queenfisher $v" --notes-file "$RUNNER_TEMP/notes.md"
-
-      # A release made with github.token starts no other workflows, so the website is told
-      # here. SITE_DEPLOY_TOKEN may only run composersoftware.net's workflows.
-      - name: Redeploy composersoftware.net
-        if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release v')
-        env:
-          TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN }}
-        run: |
-          set -eu
-          if [ -z "$TOKEN" ]; then
-            echo "::warning::SITE_DEPLOY_TOKEN isn't set: the website updates on its daily run instead."
-            exit 0
-          fi
-          curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            https://api.github.com/repos/ArianARahimi/composersoftware-site/actions/workflows/deploy.yml/dispatches \
-            -d '{"ref":"main"}'
-          echo "Website deploy started."
+          gh release create "$tag" * --draft --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Queenfisher $v" --notes-file "$RUNNER_TEMP/notes.md"
