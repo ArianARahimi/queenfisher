@@ -1,10 +1,16 @@
 ## What's new
 
-### New
+### Fixed
 
-- On Linux and macOS, an installed ffmpeg older than 5.1 now shows in the status bar (hover it for why), not only in the log. Newer ffmpeg fixes bugs in reading media files.
+- Windows: MP4 downloads no longer fail at the final check when Windows Security blocks part of ffmpeg. Queenfisher now fetches ffmpeg's static build, two programs and no DLLs.
+- Stopping or removing a download no longer deletes another download of the same video in a different format.
+- The progress bar no longer jumps when you click Download before the preview is in.
+- On a Mac, when macOS keeps Safari's sign-in private, Queenfisher now says where to allow it instead of showing an error code.
+- The "already downloaded" question and tooltips show a site's title exactly as written.
 
 ### Security
 
-- Releases are now signed. `SHA256SUMS` carries a signature from Queenfisher's release key, which never leaves the maintainer's computer, and before signing every file is checked to be the one GitHub Actions built from the release commit.
-- Queenfisher only tells you about a new version when that release's signature checks out, so even someone who took over the GitHub account couldn't announce a fake one. This works from this version on.
+- Fetched ffmpeg and Deno zips are checked against their checksum before anything unpacks them.
+- Browser sign-in is never offered for a shared domain ending like co.uk or github.io, so one site's sign-in can't reach other sites under it.
+- The Linux AppImage now uses your system's OpenSSL, so your distribution's security updates reach Queenfisher right away.
+- The Windows build runs in a build image fixed by its checksum.
