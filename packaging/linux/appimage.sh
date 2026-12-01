@@ -34,11 +34,11 @@ export QMAKE
 export LD_LIBRARY_PATH="$("$QMAKE" -query QT_INSTALL_LIBS)${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export LDAI_OUTPUT="dist/Queenfisher-$version-x86_64.AppImage"
 export EXTRA_PLATFORM_PLUGINS="libqwayland-generic.so"
-# Qt loads libssl at run time, so linuxdeploy only bundles libcrypto. Bundle the libssl from the
-# same OpenSSL too: a newer system libssl can't run on the older bundled libcrypto (no TLS at all).
-ssl=$(ldconfig -p | awk '/libssl\.so\.3 .*x86-64/ {print $NF; exit}')
-[ -f "$ssl" ] || { echo "No libssl.so.3 to bundle"; exit 1; }
-"$tools/linuxdeploy-x86_64.AppImage" --appdir build/AppDir --plugin qt --library "$ssl" \
+# OpenSSL comes from the system, never the AppImage, so distro security fixes apply at once
+# (every supported distro ships OpenSSL 3).
+nossl="--exclude-library=libcrypto.so* --exclude-library=libssl.so*"
+# shellcheck disable=SC2086  # $nossl is a list of options
+"$tools/linuxdeploy-x86_64.AppImage" --appdir build/AppDir --plugin qt $nossl \
     --desktop-file build/AppDir/usr/share/applications/queenfisher.desktop \
     --icon-file build/AppDir/usr/share/icons/hicolor/256x256/apps/queenfisher.png
 
@@ -51,9 +51,12 @@ for dir in wayland-shell-integration wayland-decoration-client wayland-graphics-
     cp -r "$plugins/$dir" build/AppDir/usr/plugins/
     deps="$deps --deploy-deps-only=build/AppDir/usr/plugins/$dir"
 done
-ls build/AppDir/usr/plugins/wayland-shell-integration/libxdg-shell.so build/AppDir/usr/lib/libssl.so.3
+ls build/AppDir/usr/plugins/wayland-shell-integration/libxdg-shell.so
+for f in build/AppDir/usr/lib/libssl.so* build/AppDir/usr/lib/libcrypto.so*; do
+    [ ! -e "$f" ] || { echo "OpenSSL got bundled: $f"; exit 1; }
+done
 
-# shellcheck disable=SC2086  # $deps is a list of options
-"$tools/linuxdeploy-x86_64.AppImage" --appdir build/AppDir $deps --output appimage \
+# shellcheck disable=SC2086  # $deps and $nossl are lists of options
+"$tools/linuxdeploy-x86_64.AppImage" --appdir build/AppDir $deps $nossl --output appimage \
     --desktop-file build/AppDir/usr/share/applications/queenfisher.desktop
 echo "Built $LDAI_OUTPUT"
