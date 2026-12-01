@@ -34,6 +34,9 @@ void addHeading(QListWidget *list, const QString &text);
 QString sizeText(double bytes);
 QString shortPath(const QString &path);   // the home folder as ~, so long paths stay readable
 
+// Tooltip text shown as typed: tooltips render anything that looks like markup, and site text,
+// links and file names may.
+QString plainTip(const QString &text);
 }
 
 // Grey notice bar: what Queenfisher wants you to know right now. Hidden when there's nothing.

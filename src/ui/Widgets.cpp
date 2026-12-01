@@ -4,11 +4,12 @@
 #include <QAbstractItemView>
 #include <QDir>
 #include <QHBoxLayout>
-#include <QMouseEvent>
 #include <QLabel>
 #include <QListWidget>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QStyledItemDelegate>
+#include <QTextDocument>
 #include <QVBoxLayout>
 
 namespace Widgets {
@@ -162,6 +163,8 @@ QString shortPath(const QString &path)
     return inHome ? "~" + path.mid(home.size()) : path;
 }
 
+QString plainTip(const QString &text) { return text.isEmpty() ? QString() : Qt::convertFromPlainText(text, Qt::WhiteSpaceNoWrap); }
+
 QString sizeText(double bytes)
 {
     if (bytes >= 1e9) return QString::number(bytes / 1e9, 'f', 2) + " GB";
@@ -185,6 +188,6 @@ Banner::Banner(QWidget *parent) : QFrame(parent)
 void Banner::setNotice(const QString &text)
 {
     text_->setText(text);
-    setToolTip(text);
+    setToolTip(Widgets::plainTip(text));
     setVisible(!text.isEmpty());
 }

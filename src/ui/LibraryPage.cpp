@@ -97,7 +97,7 @@ void LibraryPage::refill()
                                                  Widgets::shortPath(QFileInfo(e.file).absolutePath())});
         item->setIcon(Name, Widgets::formatIcon(Options::isAudioLabel(e.format)));
         item->setData(Name, indexRole, i);
-        item->setToolTip(Name, e.file);
+        item->setToolTip(Name, Widgets::plainTip(e.file));
     }
     filter(search_->text());
     refreshButtons();

@@ -146,6 +146,7 @@ DownloadPage::DownloadPage(YtDlpEngine *engine, Library *library, Ffmpeg *ffmpeg
         QMessageBox box(QMessageBox::Question, "Already downloaded",
                         QString("\"%1\" is already in %2.").arg(QFileInfo(file).fileName(), Widgets::shortPath(QFileInfo(file).path())),
                         QMessageBox::NoButton, window());
+        box.setTextFormat(Qt::PlainText);   // the file name comes from the site's title
         QPushButton *replace = box.addButton("Overwrite", QMessageBox::AcceptRole);
         box.setDefaultButton(box.addButton("Keep", QMessageBox::RejectRole));   // Enter and Esc keep it
         box.setEscapeButton(box.defaultButton());
@@ -847,7 +848,7 @@ void DownloadPage::download()
     const QString name = previewTitle_.isEmpty() ? QUrl(o.url).host() : previewTitle_;
     auto *item = new QTreeWidgetItem(list_, {name, o.label()});
     item->setIcon(Name, Widgets::formatIcon(o.audioOnly()));
-    item->setToolTip(Name, o.url);
+    item->setToolTip(Name, Widgets::plainTip(o.url));
     addJob(item, o);
     list_->scrollToItem(item);
     link_->clear();
