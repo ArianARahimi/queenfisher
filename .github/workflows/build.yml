@@ -65,7 +65,8 @@ jobs:
     # pinned to one day's packages: the same MinGW and host Qt the build is tested with.
     runs-on: ubuntu-24.04
     timeout-minutes: 120   # the first run builds Qt; later runs reuse it from the cache
-    container: archlinux:base-devel
+    # By digest, so a replaced tag can't swap the image; bump it with the archive date.
+    container: archlinux:base-devel@sha256:25f10772416c8021a1a6bbdc2598c76b71645cc405335b52c02d13bdf37059a3
     steps:
       - name: Install build tools
         run: |
