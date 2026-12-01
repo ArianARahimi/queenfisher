@@ -155,20 +155,25 @@ void DownloadJob::stopAll(bool hard)
     ChildProcess::stop(process_, hard);   // yt-dlp and the ffmpeg it started
 }
 
-// Only files named after this video (title [id]) that were written since it started,
-// so files that were there before, or belong to other videos, are never touched. Playlist
-// videos that already finished stay too.
+// Only files this job wrote since it started: each named file, its .part/.ytdl/fragment
+// pieces and its ffmpeg .temp file. Another format of the same video shares the "Title [id]"
+// stem and is never touched, nor are files that were there before. Finished playlist videos stay.
 void DownloadJob::discardPartial()
 {
-    QHash<QString, QSet<QString>> stems;   // folder -> videos in it; each folder is listed once
-    for (const QString &path : std::as_const(created_))
-        if (const QString stem = stemOf(path); stem.size() >= 3 && !finishedStems_.contains(stem))
-            stems[QFileInfo(path).absolutePath()].insert(stem);
-    for (auto it = stems.cbegin(); it != stems.cend(); ++it)
+    QHash<QString, QSet<QString>> names;   // folder -> files this job named there; each folder is listed once
+    for (const QString &path : std::as_const(created_)) {
+        const QFileInfo info(path);
+        if (finishedStems_.contains(stemOf(path)))
+            continue;
+        names[info.absolutePath()] << info.fileName() << info.completeBaseName() + ".temp." + info.suffix();
+    }
+    for (auto it = names.cbegin(); it != names.cend(); ++it)
         for (const QFileInfo &f : QDir(it.key()).entryInfoList(QDir::Files | QDir::Hidden)) {
-            const bool ours = std::any_of(it->cbegin(), it->cend(), [&](const QString &stem) { return f.fileName().startsWith(stem); });
+            const QString name = f.fileName();
+            const bool ours =
+                std::any_of(it->cbegin(), it->cend(), [&](const QString &n) { return name == n || name.startsWith(n + '.'); });
             if (ours && f.lastModified() >= startedAt_ && QFile::remove(f.absoluteFilePath()))
-                emit logLine("Deleted leftover " + f.fileName());
+                emit logLine("Deleted leftover " + name);
         }
 }
 #pragma endregion
