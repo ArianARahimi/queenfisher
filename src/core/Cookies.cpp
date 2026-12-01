@@ -12,6 +12,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QNetworkCookie>
+#include <QNetworkCookieJar>
 #include <QProcess>
 #include <QRandomGenerator>
 #include <QSettings>
@@ -163,6 +165,20 @@ QString defaultBrowserCookies()
 #pragma endregion
 
 #pragma region Cookies for one site
+namespace {
+// Qt's cookie jar refuses cookies set on a public suffix (com, co.uk, github.io); ask it.
+class SuffixCheck : public QNetworkCookieJar
+{
+public:
+    static bool isPublicSuffix(const QString &host)
+    {
+        QNetworkCookie probe;
+        probe.setDomain("." + host);
+        return !SuffixCheck().validateCookie(probe, QUrl("https://x." + host));
+    }
+};
+}
+
 QString siteOf(const QString &url)
 {
     // Short-link hosts whose sign-in lives on the full site.
@@ -171,7 +187,8 @@ QString siteOf(const QString &url)
     QString host = QUrl(url.trimmed()).host().toLower();
     if (host.startsWith("www."))
         host = host.mid(4);
-    return shortHosts.value(host, host);
+    host = shortHosts.value(host, host);
+    return host.isEmpty() || SuffixCheck::isPublicSuffix(host) ? QString() : host;
 }
 
 QString shownHost(const QString &site)
@@ -184,6 +201,8 @@ QByteArray cookiesForSite(const QByteArray &cookiesTxt, const QString &site)
 {
     const QString wanted = site.toLower();
     QByteArray out = "# Netscape HTTP Cookie File\n";
+    if (wanted.isEmpty() || SuffixCheck::isPublicSuffix(wanted))
+        return out;
     for (QByteArray line : cookiesTxt.split('\n')) {
         line.replace('\r', "");
         const bool httpOnly = line.startsWith("#HttpOnly_");   // a cookie line, not a comment

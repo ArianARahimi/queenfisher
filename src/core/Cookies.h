@@ -29,7 +29,7 @@ QString launchServicesHttpsHandler(const QByteArray &json);
 QString newestFirefoxProfile(const QString &profilesDir);
 
 // The site a link belongs to, as sign-in is allowed for it: the host without "www.", short-link
-// hosts as their full site (youtu.be is youtube.com).
+// hosts as their full site (youtu.be is youtube.com). Empty for a public suffix (co.uk, github.io).
 QString siteOf(const QString &url);
 
 // The site name for display in the sign-in dialog: punycode when the host is an IDN, the
