@@ -403,6 +403,8 @@ void CookieExport::filter()
     const QByteArray mine = cookiesForSite(all, site_);
     if (mine.count('\n') < 2) {
         const QString browser = browserLabel(browser_);
+        if (d.problem == Problem::PrivateCookies)
+            return fail(d.message);
         if (d.problem == Problem::BrowserCookies)
             return fail(QString("Couldn't read %1's sign-in. Close %1 and retry").arg(browser));
         if (errored)

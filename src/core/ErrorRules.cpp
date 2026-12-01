@@ -14,6 +14,8 @@ struct Rule
 // First match wins, so specific rules go above general ones.
 // clang-format off
 const Rule rules[] = {
+    {R"((operation not permitted|permission denied).*\.binarycookies)",
+     Problem::PrivateCookies, "macOS keeps Safari's sign-in private. Allow Queenfisher in System Settings, Privacy & Security, Full Disk Access"},
     {R"(could not copy .*cookie database)",
      Problem::BrowserCookies, "Couldn't read your browser's sign-in. Close the browser and retry"},
     {R"(sign in to confirm|sign in if you.ve been granted|use --cookies|cookies.*authentication|login required|sign in to view)",
