@@ -42,6 +42,8 @@ struct Options
 inline const QString progressMarker = "QFP|";
 // yt-dlp prints this, then the finished file's path as a JSON string, once the file is in place.
 inline const QString fileMarker = "QFF|";
+// yt-dlp prints this, then the picture's and sound's sizes ("NA" when unknown), before downloading.
+inline const QString sizesMarker = "QFS|";
 
 // Arguments are passed one by one, never through a shell or config file.
 QStringList ytDlpArgs(const Options &o);

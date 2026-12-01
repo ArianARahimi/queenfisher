@@ -78,6 +78,10 @@ QStringList ytDlpArgs(const Options &o)
             + "%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|"
               "%(progress.speed)s|%(progress.eta)s|%(progress.fragment_index)s|%(progress.fragment_count)s|"
               "%(info.title)j",   // JSON: a title can't start a line of its own
+        "--print",
+        "video:" + sizesMarker
+            + "%(requested_formats.0.filesize,requested_formats.0.filesize_approx)j|"
+              "%(requested_formats.1.filesize,requested_formats.1.filesize_approx)j",
         // Each finished file's real path; --print would silence the log without --no-quiet.
         "--print",
         "after_move:" + fileMarker + "%(filepath)j",

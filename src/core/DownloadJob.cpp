@@ -200,6 +200,13 @@ void DownloadJob::handleLine(const QString &line)
         handleProgress(line.mid(progressMarker.size()));
         return;
     }
+    if (line.startsWith(sizesMarker)) {   // yt-dlp's sizes beat the preview's estimate
+        const QStringList parts = line.mid(sizesMarker.size()).split('|');
+        const qint64 picture = parts.value(0).toLongLong(), sound = parts.value(1).toLongLong();
+        if (picture > 0 && sound > 0)
+            tracker_.setExpected({picture, sound});
+        return;
+    }
     if (line.startsWith(fileMarker)) {
         const QString path = jsonText(line.mid(fileMarker.size()));
         if (sameFolder(path, options_.folder) && !outputs_.contains(path))
