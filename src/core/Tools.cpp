@@ -1,5 +1,6 @@
 #include "Tools.h"
 
+#include <QNetworkReply>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QVersionNumber>
@@ -11,6 +12,16 @@ QList<MissingTool> missingTools(bool ownFfmpeg)
     if (!ownFfmpeg && !(found("ffmpeg") && found("ffprobe")))
         missing.append(MissingTool{"ffmpeg", "ffmpeg isn't installed.\nQueenfisher needs it to join picture and sound and to make MP3s."});
     return missing;
+}
+
+QString downloadError(int httpStatus, const QString &errorString)
+{
+    return httpStatus > 0 ? QString("GitHub answered HTTP %1").arg(httpStatus) : errorString;
+}
+
+QString downloadError(const QNetworkReply *reply)
+{
+    return downloadError(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), reply->errorString());
 }
 
 QString oldFfmpegVersion(const QByteArray &versionOutput)

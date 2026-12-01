@@ -1,4 +1,5 @@
 #include "FetchedTool.h"
+#include "Tools.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -274,7 +275,7 @@ void FetchedTool::download(const Source &s)
         file->close();
         if (zip->error()) {
             delete file;
-            return finish(false, "Couldn't download " + name_ + ": " + zip->errorString());
+            return finish(false, "Couldn't download " + name_ + ": " + downloadError(zip));
         }
         // Unpacking and trying it takes a few seconds: off the window's thread, so it doesn't freeze.
         auto result = std::make_shared<QString>();

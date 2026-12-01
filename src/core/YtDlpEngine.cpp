@@ -1,6 +1,7 @@
 #include "YtDlpEngine.h"
 #include "ChildProcess.h"
 #include "PgpVerify.h"
+#include "Tools.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -311,11 +312,11 @@ void YtDlpEngine::install(Channel channel, const QString &tag, bool sameChannel)
 
     fetch(QUrl(base + "SHA2-256SUMS"), smallLimit, [=, this](QNetworkReply *sums) {
         if (sums->error())
-            return finish(false, "Couldn't download yt-dlp's checksums: " + sums->errorString());
+            return finish(false, "Couldn't download yt-dlp's checksums: " + downloadError(sums));
         sums_ = sums->readAll();
         fetch(QUrl(base + "SHA2-256SUMS.sig"), smallLimit, [=, this](QNetworkReply *sig) {
             if (sig->error())
-                return finish(false, "Couldn't download yt-dlp's signature: " + sig->errorString());
+                return finish(false, "Couldn't download yt-dlp's signature: " + downloadError(sig));
             const Pgp::Result check = Pgp::verifyDetached(sums_, sig->readAll(), signingKey(), fingerprint);
             if (!check.ok)
                 return finish(false, "Refused yt-dlp " + tag + ": " + check.why);
@@ -330,7 +331,7 @@ void YtDlpEngine::install(Channel channel, const QString &tag, bool sameChannel)
             emit statusChanged("Downloading yt-dlp " + tag + "...");
             fetch(QUrl(base + assetName()), binaryLimit, [=, this](QNetworkReply *bin) {
                 if (bin->error())
-                    return finish(false, "Couldn't download yt-dlp: " + bin->errorString());
+                    return finish(false, "Couldn't download yt-dlp: " + downloadError(bin));
                 const QByteArray data = bin->readAll();
                 if (QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex() != expected.toLatin1())
                     return finish(false, "Refused yt-dlp " + tag + ": the download doesn't match its checksum");
