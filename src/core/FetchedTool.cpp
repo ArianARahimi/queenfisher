@@ -166,8 +166,13 @@ bool FetchedTool::install(const QString &zip, const QString &expectedSha256, con
     QFile file(zip);
     if (!file.open(QIODevice::ReadOnly))
         return fail("Couldn't read the " + name_ + " download");
-    // The unpacker gets the very bytes that are hashed, through its input, never the zip's name:
-    // swapping the file meanwhile changes nothing. Both refuse paths that would leave the folder.
+    // Checked before any unpacker parses it. The unpacker then gets the same open file through its
+    // input, never the zip's name, so swapping the file meanwhile changes nothing. Both unpackers
+    // refuse paths that would leave the folder.
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (!hash.addData(&file) || hash.result().toHex() != expectedSha256.toLatin1())
+        return fail("The " + name_ + " download doesn't match its checksum");
+    file.seek(0);
     QTemporaryDir unpacked;
     const QStringList args =
         QFileInfo(unzipper).baseName() == "python3"
@@ -176,17 +181,13 @@ bool FetchedTool::install(const QString &zip, const QString &expectedSha256, con
             : QStringList{"-xf", "-", "-C", unpacked.path()};
     QProcess p;
     p.start(unzipper, args);
-    QCryptographicHash hash(QCryptographicHash::Sha256);
     bool fed = p.waitForStarted();
     while (fed && !file.atEnd()) {
         const QByteArray chunk = file.read(1 << 20);
-        hash.addData(chunk);
         fed = !chunk.isEmpty() && p.write(chunk) == chunk.size() && p.waitForBytesWritten(60000);
     }
     p.closeWriteChannel();
     const bool done = p.waitForFinished(300000) && p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
-    if (fed && hash.result().toHex() != expectedSha256.toLatin1())
-        return fail("The " + name_ + " download doesn't match its checksum");
     if (!fed || !done)
         return fail("Couldn't unpack " + name_);
 
