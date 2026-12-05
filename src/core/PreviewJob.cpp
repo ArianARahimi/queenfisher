@@ -195,6 +195,16 @@ PreviewInfo parsePreview(const QByteArray &json)
 #pragma region Choosing streams and sizes
 namespace {
 
+// Like yt-dlp: plain downloads before streamed-in-pieces ones, when there are any.
+QList<Stream> plainStreams(const PreviewInfo &info)
+{
+    QList<Stream> streams;
+    for (const Stream &s : info.streams)
+        if (!s.hls)
+            streams << s;
+    return streams.isEmpty() ? info.streams : streams;
+}
+
 // The pictures yt-dlp would choose from for this format, the way Options asks for them:
 // MP4 wants H.264 and WebM wants WebM when the video has any; otherwise anything goes.
 bool wantedPicture(const Stream &s, Options::Format format)
@@ -277,13 +287,7 @@ const Stream *pick(const QList<Stream> &streams, const auto &fits, const auto &p
 
 qint64 estimateSize(const PreviewInfo &info, Options::Format format, int maxHeight)
 {
-    // Like yt-dlp: plain downloads before streamed-in-pieces ones, when there are any.
-    QList<Stream> streams;
-    for (const Stream &s : info.streams)
-        if (!s.hls)
-            streams << s;
-    if (streams.isEmpty())
-        streams = info.streams;
+    const QList<Stream> streams = plainStreams(info);
     const auto isSound = [](const Stream &s) { return s.sound() && !s.picture(); };
     if (format == Options::Mp3) {
         double seconds = 0;   // MP3 at the best quality averages about 245 kbit/s
@@ -346,12 +350,7 @@ QList<qint64> estimateParts(const PreviewInfo &info, Options::Format format, int
     // AVI's estimate is the made file's size, which says nothing about the parts.
     if (!Options::hasQuality(format) || format == Options::Avi || info.streams.isEmpty())
         return {};
-    QList<Stream> streams;
-    for (const Stream &s : info.streams)
-        if (!s.hls)
-            streams << s;
-    if (streams.isEmpty())
-        streams = info.streams;
+    const QList<Stream> streams = plainStreams(info);
     const auto fits = [maxHeight](const Stream &s) { return s.picture() && (!maxHeight || s.height <= maxHeight); };
     const Stream *v = pick(streams, fits, [format](const Stream &s) { return wantedPicture(s, format); });
     if (!v || v->bytes <= 0 || v->sound())

@@ -992,8 +992,6 @@ void DownloadPage::startNext()
     reportActivity();
 }
 
-int DownloadPage::downloadsAtOnce() const { return AppSettings::get().downloadsAtOnce(); }
-
 void DownloadPage::setDownloadsAtOnce(int n)
 {
     AppSettings::get().setDownloadsAtOnce(n);
